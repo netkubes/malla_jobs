@@ -1,5 +1,7 @@
 # MallaJobs
 
+<img src="assets/logo.svg" alt="MallaJobs logo" width="128" height="128">
+
 PostgreSQL-backed durable, at-least-once job queue plugin for [`Malla`](https://hex.pm/packages/malla) services with partitioned cluster-wide execution, per-type timeouts, token-bucket rate limiting, custom retry policies, and periodic task tracking.
 
 ## Features

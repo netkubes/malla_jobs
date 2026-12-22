@@ -57,6 +57,8 @@ defmodule MallaJobs.MixProject do
   defp docs do
     [
       main: "readme",
+      logo: "assets/logo.svg",
+      assets: %{"assets" => "assets"},
       source_ref: "v#{@version}",
       source_url: @source_url,
       extras: extras(),
