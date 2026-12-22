@@ -703,7 +703,7 @@ defmodule MallaJobs.Worker do
   ## Internal
   ## ===================================================================
 
-  defp set_master(state) do
+  defp set_master(%State{} = state) do
     %State{service_id: srv_id, partition: partition, master_pid: master_pid} = state
     self = self()
 
@@ -743,7 +743,7 @@ defmodule MallaJobs.Worker do
 
   defp watch_master(%State{master_pid: pid} = state, pid), do: %State{state | is_master: false}
 
-  defp watch_master(state, new_master) do
+  defp watch_master(%State{} = state, new_master) do
     state = demonitor_master(state)
     ref = Process.monitor(new_master)
     %State{state | is_master: false, master_pid: new_master, master_ref: ref}
