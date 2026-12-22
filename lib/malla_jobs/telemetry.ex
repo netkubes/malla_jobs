@@ -26,7 +26,8 @@ defmodule MallaJobs.Telemetry do
   """
 
   if Code.ensure_loaded?(Telemetry.Metrics) do
-    alias Telemetry.Metrics
+    # not used when the dependency is missing
+    alias Telemetry.Metrics, warn: false
 
     @buckets [5, 10, 50, 100, 250, 500, 1_000, 5_000, 15_000]
 

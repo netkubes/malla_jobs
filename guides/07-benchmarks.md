@@ -14,7 +14,7 @@ The benchmarks below quantify both where this lightweight model excels and **whe
 
 | Dimension | `MallaJobs` (`0.1.0`) | Oban OSS (`2.24.2`) |
 |---|---|---|
-| Codebase footprint (`lib/`) | **12 `.ex` files, 3,178 LOC** | **70 `.ex` files, 14,164 LOC** |
+| Codebase footprint (`lib/`) | **12 `.ex` files, 3,179 LOC** | **70 `.ex` files, 14,164 LOC** |
 | Database schema | **1 table (`pending_jobs`)** | `oban_jobs` + `oban_peers` |
 | Execution model | 1 sequential master per partition holding `FOR UPDATE SKIP LOCKED` during job run | Batched claim (`UPDATE ... RETURNING`), transaction closes, `N` concurrent tasks per queue |
 | DB connections held during job | **1 per active partition** (in transaction) | **0** during handler execution (returned to pool immediately) |
