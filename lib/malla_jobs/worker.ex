@@ -1099,8 +1099,7 @@ defmodule MallaJobs.Worker do
   defp rebalance(state), do: state
 
   # `workers` has one more partition than there are, where nobody should be
-  defp rebalance(state, partitions, workers, hash) do
-    %State{partition: partition} = state
+  defp rebalance(%State{partition: partition} = state, partitions, workers, hash) do
     {served, [beyond]} = Enum.split(workers, partitions)
     nodes = served |> Enum.map(fn pids -> Enum.map(pids, &node/1) end) |> Enum.uniq()
 

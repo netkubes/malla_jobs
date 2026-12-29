@@ -518,13 +518,27 @@ defmodule MallaJobs.ConcurrencyDbTest do
 
     on_exit(fn -> :telemetry.detach(handler) end)
 
-    reqs = for i <- 1..80, do: %{service: ConcSvc, payload: {me, i, {:sleep_reply, 50, :done}}}
-    {:ok, uids} = Worker.insert(reqs, service_id: ConcSvc)
-    for i <- 1..80, do: assert_receive({:on_done, ^i, :ok}, 5_000)
+    # the first job ends before the others
+    reqs =
+      for i <- 1..8,
+          do: %{type: "db_io", service: ConcSvc, payload: {me, i, if(i == 1, do: 500, else: 800)}}
+
+    {:ok, [first | _] = uids} = Worker.insert(reqs, service_id: ConcSvc)
+    for i <- 1..8, do: assert_receive({:started, ^i, _pid}, 3_000)
+
+    # its row is locked, so its outcome is still being written when the others end
+    ConcRepo.transaction(fn ->
+      ConcRepo.query!("SELECT 1 FROM pending_jobs WHERE uid = $1 FOR UPDATE", [first])
+      for i <- 1..8, do: assert_receive({:finished, ^i}, 3_000)
+      Process.sleep(200)
+      refute_received {:on_done, _, _}
+    end)
+
+    for i <- 1..8, do: assert_receive({:on_done, ^i, :ok}, 3_000)
     for uid <- uids, do: gone(uid)
 
-    statements = count_messages(:delete_statement, 0)
-    assert statements in 1..60
+    # one for the first, and one for all the others
+    assert count_messages(:delete_statement, 0) == 2
   end
 
   defp count_messages(msg, n) do
