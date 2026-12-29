@@ -401,13 +401,14 @@ defmodule Bench.Runner do
   end
 
   defp run_scenario_4_part_b(runs) do
-    IO.puts(
-      "\n=== Scenario 4B: I/O-Bound Workload (2,000 jobs, 20 ms sleep, Oban c32, pool 10) ==="
-    )
+    IO.puts("\n=== Scenario 4B: I/O-Bound Workload (2,000 jobs, 20 ms sleep, c32, pool 10) ===")
 
     total = 2_000
 
     [
+      measure_runs(:malla_etf_p1_c32_pool10, runs, fn ->
+        run_malla_drain(MallaEtfSvc, [concurrency: 32], 1, total, 20, sample_db?: true)
+      end),
       measure_runs(:oban_pg_c32_pool10, runs, fn ->
         run_oban_drain(Oban.Notifiers.PG, 32, total, 20, sample_db?: true)
       end)

@@ -2,8 +2,8 @@ defmodule MallaJobs.Migrations.PendingJobs00 do
   @moduledoc """
   Initial Ecto migration creating the `pending_jobs` table and indices.
 
-  Run via `MallaJobs.migrate/2`, or invoke `MallaJobs.Migrations.PendingJobs00`
-  from your application's Ecto migrations using `MallaJobs.migrations/0`.
+  Run via `MallaJobs.migrate/2`, or call `change/0` from a migration of your own
+  (see the [Quick Start](guides/01-quick-start.md#2-database-migration)).
   """
 
   use Ecto.Migration
@@ -14,7 +14,7 @@ defmodule MallaJobs.Migrations.PendingJobs00 do
   @spec version() :: pos_integer()
   def version(), do: 20_230_313_01
 
-  @doc false
+  @doc "Creates the table and its indices."
   def change do
     create table(@table, primary_key: false) do
       add(:uid, :string, primary_key: true)

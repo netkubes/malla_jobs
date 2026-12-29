@@ -1,7 +1,7 @@
 defmodule MallaJobs.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.2.0"
   @source_url "https://github.com/netkubes/malla_jobs"
 
   def project do
@@ -118,6 +118,7 @@ defmodule MallaJobs.MixProject do
       "Serialization, Migrations & Telemetry": [
         MallaJobs.Serializer,
         MallaJobs.Migrations.PendingJobs00,
+        MallaJobs.Migrations.PendingJobs01,
         MallaJobs.Telemetry
       ]
     ]

@@ -156,7 +156,7 @@ defmodule Bench.MallaJobsDriver do
     {:ok, sup} = Supervisor.start_link([svc], strategy: :one_for_one)
     wait_running(svc, 400)
 
-    if MallaJobs.get_partitions(svc) != partitions do
+    if MallaJobs.get_partitions(svc) != partitions or extra_opts != [] do
       :ok = svc.reconfigure(malla_jobs: opts)
     end
 
@@ -192,11 +192,15 @@ defmodule Bench.MallaJobsDriver do
   def wait_masters(svc, partitions, timeout_ms \\ 15_000) do
     wait_until(
       fn ->
-        MallaJobs.get_partitions(svc) == partitions and
-          length(MallaJobs.get_worker_pids(svc)) == partitions and
-          Enum.all?(0..(partitions - 1), fn p ->
-            is_pid(Worker.get_master(svc, p))
-          end)
+        try do
+          MallaJobs.get_partitions(svc) == partitions and
+            length(MallaJobs.get_worker_pids(svc)) == partitions and
+            Enum.all?(0..(partitions - 1), fn p ->
+              is_pid(Worker.get_master(svc, p))
+            end)
+        catch
+          :exit, _ -> false
+        end
       end,
       timeout_ms
     )

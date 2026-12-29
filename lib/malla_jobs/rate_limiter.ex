@@ -98,6 +98,9 @@ defmodule MallaJobs.RateLimiter do
   @doc false
   @spec next_available_in(t(), integer()) :: pos_integer() | nil
   def next_available_in(%__MODULE__{rates: rates} = limiter, now) do
+    # a type that is left to other nodes never has a token here
+    rates = for {_type, {count, _per}} = rate <- rates, count > 0, do: rate
+
     Enum.reduce(rates, nil, fn {type, {count, per_ms} = rate}, best ->
       toks = tokens(limiter, type, rate, now)
 
@@ -108,6 +111,38 @@ defmodule MallaJobs.RateLimiter do
         best
       end
     end)
+  end
+
+  # Changes the count of every rate, when a partition is shared by more or fewer nodes. The
+  # tokens at hand stay, up to the new count; a type that had no part starts with a full one.
+  @doc false
+  @spec resize(t(), %{optional(String.t() | nil) => non_neg_integer()}, integer()) :: t()
+  def resize(%__MODULE__{rates: rates, buckets: buckets} = limiter, counts, now) do
+    buckets =
+      for {type, _} <- buckets, {count, _} = rate = rates[type], count > 0, into: %{} do
+        {type, {min(tokens(limiter, type, rate, now), counts[type]), now}}
+      end
+
+    rates = Map.new(rates, fn {type, {_, per}} -> {type, {Map.fetch!(counts, type), per}} end)
+    %__MODULE__{limiter | rates: rates, buckets: buckets}
+  end
+
+  # The buckets, for a worker on another node: its monotonic clock is not this one, so the
+  # time of each bucket goes as its age.
+  @doc false
+  @spec dump(t(), integer()) :: map()
+  def dump(%__MODULE__{buckets: buckets}, now),
+    do: Map.new(buckets, fn {type, {tokens, at}} -> {type, {tokens, max(now - at, 0)}} end)
+
+  @doc false
+  @spec restore(t(), map(), integer()) :: t()
+  def restore(%__MODULE__{rates: rates} = limiter, dumped, now) do
+    buckets =
+      for {type, {tokens, age}} <- dumped, is_map_key(rates, type), into: %{} do
+        {type, {tokens, now - age}}
+      end
+
+    %__MODULE__{limiter | buckets: buckets}
   end
 
   defp tokens(%__MODULE__{buckets: buckets}, type, {count, per_ms}, now) do

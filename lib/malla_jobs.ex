@@ -4,8 +4,9 @@ defmodule MallaJobs do
 
   `MallaJobs` stores pending and retrying jobs in a `pending_jobs` table and runs
   them through partitioned cluster-wide workers (`MallaJobs.Worker`). Each partition
-  elects one master across the cluster via `:global` and processes due jobs in
-  `fire_time` order using `FOR UPDATE SKIP LOCKED`.
+  elects one master across the cluster via `:global`, which by default runs its due jobs
+  one at a time, in `fire_time` order. With `:concurrency` above `1`, all the nodes run
+  jobs of every partition in parallel.
 
   ## Quick Start
 
@@ -42,19 +43,32 @@ defmodule MallaJobs do
   ## Configuration Options (`:malla_jobs`)
 
     * `:repo` (`t:module/0`, required) — `Ecto.Repo` module holding `pending_jobs`.
-      Its `:pool_size` must be greater than `:partitions`, as every running job holds a connection.
+      When `:concurrency` is `1` (the default), its `:pool_size` must be greater
+      than `:partitions`, as every running job holds a connection.
     * `:partitions` (`t:pos_integer/0`, default: `1`) — number of partitions
       (`0..(partitions - 1)`) started per service.
+    * `:concurrency` (`t:pos_integer/0`, default: `1`) — maximum jobs executed
+      concurrently per partition. At `1` (the default), the worker holds a
+      `FOR UPDATE SKIP LOCKED` row lock inside a PostgreSQL transaction across
+      handler execution, guaranteeing strict FIFO order and instant TCP-drop
+      unlocking. Above `1`, the worker uses decoupled lease claims
+      (`locked_until` / `locked_by`, added by `MallaJobs.Migrations.PendingJobs01`):
+      jobs are claimed in one short statement, zero DB connections are held
+      while handlers run, outcomes are written in batches and only by the holder
+      of the lease, and strict intra-partition FIFO is relaxed. All the nodes take jobs
+      from every partition, and share its `:concurrency` between them. Jobs of a node
+      that is lost run again once their lease expires.
     * `:timeout` (`t:pos_integer/0`, default: `15_000`) — default execution timeout
       in milliseconds before the isolated job process (and its linked processes) is killed.
     * `:timeouts` (`%{optional(String.t() | nil) => pos_integer()}`, default: `%{}`) —
       per-type execution timeout overrides in milliseconds.
     * `:hook_timeout` (`t:pos_integer/0`, default: `5_000`) — milliseconds that
       `c:jobs_error_delay/2`, `c:jobs_on_done/2`, and `c:jobs_on_error/3` may each take
-      before they are killed. The partition waits for them, so keep them short.
+      before they are killed. The partition waits for them (with `:concurrency`
+      above `1`, only the slot of their job does), so keep them short.
     * `:rates` (`t:MallaJobs.RateLimiter.rates/0`, default: `%{}`) — per-partition
       token-bucket rate limits by job type (`{count, :second | :minute | :hour | ms}`).
-      Effective cluster throughput is `partitions * count` per period. While a type
+      Effective cluster throughput is `partitions * count` per period, whatever the number of nodes. While a type
       is exhausted, the worker scans up to 10,000 due rows of its partition so jobs
       of other types can still advance, and emits `[:malla_jobs, :held]` every second.
     * `:safe_decode` (`t:boolean/0`, default: `true`) — decodes payloads with the
@@ -65,6 +79,12 @@ defmodule MallaJobs do
     * `:serializer` (`t:module/0` | `nil`, default: `nil`) — optional module
       implementing `MallaJobs.Serializer` (`encode/1` and `decode/1`) to replace
       Erlang Term Format serialization (for example with JSON).
+    * `:rebalance` (`t:boolean/0` | `t:pos_integer/0`, default: `true`) — spreads the
+      partition masters evenly over the nodes running the service. Partitions move
+      between two jobs, once the nodes have been the same for 10 seconds, or for the given
+      milliseconds, and only those above the share of their node do. With `false`, a
+      partition stays on its node until its master ends. It matters with
+      `:concurrency` at `1`; above it, all the nodes run jobs of every partition anyway.
     * `:shutdown` (`t:Supervisor.shutdown/0` | `nil`, default: `nil`) — worker
       supervisor shutdown timeout. Defaults to
       `max(timeout, timeouts...) + 2 * hook_timeout + 5_000`
@@ -73,7 +93,8 @@ defmodule MallaJobs do
   ## Execution Contract (`c:jobs_process/1`)
 
   `c:jobs_process/1` runs in an isolated monitored process while the worker holds
-  the row locked inside a PostgreSQL transaction:
+  the row locked inside a PostgreSQL transaction (or leased, with `:concurrency`
+  above `1`):
 
     * `:done` — deletes the job.
     * `{:snooze, secs}` — reschedules the job `secs` seconds later without
@@ -83,7 +104,7 @@ defmodule MallaJobs do
     * `{:retry_secs, secs, reason}` — increments `errors`, records `reason`, and
       schedules a retry after `secs` seconds.
     * `{:jobs, jobs}` — deletes the current job and atomically inserts replacement
-      jobs in the same transaction, then wakes target partition masters after commit.
+      jobs in the same transaction, then wakes the target partitions after commit.
     * Any other return value, exception, exit, throw, or timeout, and a job that no
       `c:jobs_process/1` clause handles, increments `errors`,
       records `last_error`, applies `c:jobs_error_delay/2` (default exponential backoff
@@ -118,7 +139,7 @@ defmodule MallaJobs do
 
   @doc "Returns the ordered list of Ecto migration modules required by `MallaJobs`."
   @spec migrations() :: [module()]
-  def migrations(), do: [MallaJobs.Migrations.PendingJobs00]
+  def migrations(), do: [MallaJobs.Migrations.PendingJobs00, MallaJobs.Migrations.PendingJobs01]
 
   @doc """
   Runs all `MallaJobs` migrations (`migrations/0`) on `repo` in order.
@@ -206,6 +227,52 @@ defmodule MallaJobs do
   @doc false
   def cached_opts(srv_id), do: :persistent_term.get({__MODULE__, srv_id, :opts}, [])
 
+  @doc false
+  def cached_hooks(srv_id) do
+    case :persistent_term.get({__MODULE__, srv_id, :hooks}, nil) do
+      nil -> detect_hooks(srv_id)
+      hooks -> hooks
+    end
+  end
+
+  @doc false
+  def detect_hooks(srv_id) do
+    if Code.ensure_loaded?(srv_id) and function_exported?(srv_id, :service, 0) do
+      cbs = Map.new(srv_id.service().callbacks)
+      custom_cb_in? = custom_cb?(cbs, {:service_cb_in, 3}, Malla.Plugins.Base)
+
+      %{
+        cb_in: custom_cb_in?,
+        before_insert: custom_cb_in? or custom_cb?(cbs, {:jobs_before_insert, 2}, __MODULE__),
+        on_done: custom_cb_in? or custom_cb?(cbs, {:jobs_on_done, 2}, __MODULE__),
+        on_error: custom_cb_in? or custom_cb?(cbs, {:jobs_on_error, 3}, __MODULE__),
+        error_delay: custom_cb_in? or custom_cb?(cbs, {:jobs_error_delay, 2}, __MODULE__),
+        span: function_exported?(srv_id, :malla_span, 3),
+        span_error: function_exported?(srv_id, :malla_span_error, 2)
+      }
+    else
+      loaded? = Code.ensure_loaded?(srv_id)
+
+      %{
+        cb_in: loaded? and function_exported?(srv_id, :service_cb_in, 3),
+        before_insert: loaded? and function_exported?(srv_id, :jobs_before_insert, 2),
+        on_done: loaded? and function_exported?(srv_id, :jobs_on_done, 2),
+        on_error: loaded? and function_exported?(srv_id, :jobs_on_error, 3),
+        error_delay: loaded? and function_exported?(srv_id, :jobs_error_delay, 2),
+        span: loaded? and function_exported?(srv_id, :malla_span, 3),
+        span_error: loaded? and function_exported?(srv_id, :malla_span_error, 2)
+      }
+    end
+  end
+
+  defp custom_cb?(cbs, key, default_mod) do
+    case Map.get(cbs, key) do
+      [{^default_mod, _}] -> false
+      nil -> false
+      _ -> true
+    end
+  end
+
   ## ===================================================================
   ## Plugin callbacks
   ## ===================================================================
@@ -219,6 +286,7 @@ defmodule MallaJobs do
       [plugin_config] ->
         schema = [
           partitions: [type: :pos_integer, default: 1],
+          concurrency: [type: :pos_integer, default: 1],
           repo: [type: :atom, required: true],
           # ms a job may run before it is killed, and per job type
           timeout: [type: :pos_integer, default: 15_000],
@@ -229,6 +297,8 @@ defmodule MallaJobs do
           rates: [type: {:custom, __MODULE__, :validate_rates, []}, default: %{}],
           safe_decode: [type: :boolean, default: true],
           serializer: [type: {:custom, __MODULE__, :validate_serializer, []}, default: nil],
+          # `true` is after 10 s without changes in the cluster
+          rebalance: [type: {:or, [:boolean, :pos_integer]}, default: true],
           shutdown: [
             type: {:or, [:pos_integer, {:in, [nil, :infinity, :brutal_kill]}]},
             default: nil
@@ -260,6 +330,7 @@ defmodule MallaJobs do
         case wait_repo(repo, 10) do
           :ok ->
             partitions = Keyword.get(opts, :partitions, 1)
+            concurrency = Keyword.get(opts, :concurrency, 1)
             timeout = Keyword.get(opts, :timeout, 15_000)
             timeouts = Keyword.get(opts, :timeouts, %{})
             hook_timeout = Keyword.get(opts, :hook_timeout, 5_000)
@@ -273,12 +344,14 @@ defmodule MallaJobs do
 
             worker_opts =
               Keyword.take(opts, [
+                :concurrency,
                 :timeout,
                 :timeouts,
                 :hook_timeout,
                 :rates,
                 :safe_decode,
-                :serializer
+                :serializer,
+                :rebalance
               ])
 
             children =
@@ -289,13 +362,15 @@ defmodule MallaJobs do
                     shutdown: shutdown
                   }
 
-            warn_small_pool(srv_id, repo, partitions)
+            warn_small_pool(srv_id, repo, partitions, concurrency)
             :persistent_term.put({__MODULE__, srv_id, :config}, {repo, partitions})
 
             :persistent_term.put(
               {__MODULE__, srv_id, :opts},
               Keyword.take(opts, [:safe_decode, :serializer])
             )
+
+            :persistent_term.put({__MODULE__, srv_id, :hooks}, detect_hooks(srv_id))
 
             {:ok, children: children}
 
@@ -305,9 +380,9 @@ defmodule MallaJobs do
     end
   end
 
-  # Each partition holds a connection while its job runs. With no more connections than
-  # partitions, handlers that use the same repo wait for each other until they time out.
-  defp warn_small_pool(srv_id, repo, partitions) do
+  # In concurrency: 1 mode, each partition holds a connection while its job runs.
+  # With no more connections than partitions, handlers that use the same repo wait for each other.
+  defp warn_small_pool(srv_id, repo, partitions, 1) do
     case pool_size(repo) do
       size when is_integer(size) and size <= partitions ->
         Logger.warning(
@@ -320,6 +395,8 @@ defmodule MallaJobs do
         :ok
     end
   end
+
+  defp warn_small_pool(_srv_id, _repo, _partitions, _concurrency), do: :ok
 
   defp pool_size(repo) do
     %{opts: opts} = Ecto.Adapter.lookup_meta(repo)
@@ -350,6 +427,7 @@ defmodule MallaJobs do
   def plugin_stop(srv_id, _config) do
     :persistent_term.erase({__MODULE__, srv_id, :config})
     :persistent_term.erase({__MODULE__, srv_id, :opts})
+    :persistent_term.erase({__MODULE__, srv_id, :hooks})
     :ok
   end
 

@@ -96,8 +96,7 @@ defmodule MallaJobs.Job do
   def make_jobs(jobs, opts \\ [])
 
   def make_jobs(jobs, opts) when is_list(jobs) do
-    opts = NimbleOptions.validate!(opts, @make_jobs_opts_schema)
-    jobs = parse!(jobs)
+    {opt_labels, opt_partition} = validate_make_jobs_opts!(opts)
     time = System.os_time(:microsecond)
     # Start default fire_time at the current second so batches stay in the same
     # second after truncation to PostgreSQL utc_datetime (uid keeps the list order).
@@ -106,52 +105,191 @@ defmodule MallaJobs.Job do
     # batches do not carry into the next microsecond's UID space.
     max_rand = max(0, 999_999 - length(jobs))
     id = time * 1_000_000 + Enum.random(0..max_rand)
-    do_make_jobs(jobs, id, fire_base, opts, 0, [])
+    build_jobs(jobs, id, fire_base, opt_labels, opt_partition, 0, [])
   end
 
   def make_jobs(job, opts), do: make_jobs([job], opts)
 
-  defp do_make_jobs([], _id, _fire_base, _opts, _pos, acc), do: Enum.reverse(acc)
+  defp validate_make_jobs_opts!([]), do: {nil, nil}
 
-  defp do_make_jobs([job | rest], id, fire_base, opts, pos, acc) do
-    fire =
-      case job[:fire_time] do
-        nil ->
-          DateTime.from_unix!(fire_base + pos, :microsecond)
+  defp validate_make_jobs_opts!(opts) do
+    if is_list(opts) do
+      do_validate_opts(opts, opts, nil, nil)
+    else
+      NimbleOptions.validate!(opts, @make_jobs_opts_schema)
+    end
+  end
 
-        fire_time when is_struct(fire_time, DateTime) ->
-          fire_time |> DateTime.shift_zone!("Etc/UTC") |> DateTime.add(pos, :microsecond)
+  defp do_validate_opts([], _orig, labels, partition), do: {labels, partition}
 
-        fire_time when is_struct(fire_time, NaiveDateTime) ->
-          NaiveDateTime.add(fire_time, pos, :microsecond) |> DateTime.from_naive!("Etc/UTC")
-      end
+  defp do_validate_opts([{:labels, nil} | rest], orig, _labels, partition),
+    do: do_validate_opts(rest, orig, nil, partition)
 
-    labels =
-      case opts[:labels] do
-        opts_labels when is_map(opts_labels) -> Map.merge(job[:labels], opts_labels)
-        nil -> job[:labels]
-      end
+  defp do_validate_opts([{:labels, labels} | rest], orig, _labels, partition)
+       when is_map(labels) do
+    if valid_labels?(labels) do
+      do_validate_opts(rest, orig, labels, partition)
+    else
+      fallback_validate_opts!(orig)
+    end
+  end
 
-    partition =
-      case opts[:partition] do
-        nil -> job[:partition]
-        partition -> partition
-      end
+  defp do_validate_opts([{:partition, nil} | rest], orig, labels, _partition),
+    do: do_validate_opts(rest, orig, labels, nil)
 
-    built = %Job{
-      uid: Keyword.get(job, :uid, id + pos) |> to_string(),
+  defp do_validate_opts([{:partition, partition} | rest], orig, labels, _partition)
+       when is_integer(partition) and partition >= 0,
+       do: do_validate_opts(rest, orig, labels, partition)
+
+  defp do_validate_opts(_other, orig, _labels, _partition), do: fallback_validate_opts!(orig)
+
+  defp fallback_validate_opts!(opts) do
+    validated = NimbleOptions.validate!(opts, @make_jobs_opts_schema)
+    {validated[:labels], validated[:partition]}
+  end
+
+  defp build_jobs([], _id, _fire_base, _opt_labels, _opt_partition, _pos, acc),
+    do: Enum.reverse(acc)
+
+  defp build_jobs([job | rest], id, fire_base, opt_labels, opt_partition, pos, acc) do
+    built = build_one_job(job, id + pos, fire_base, opt_labels, opt_partition, pos)
+    build_jobs(rest, id, fire_base, opt_labels, opt_partition, pos + 1, [built | acc])
+  end
+
+  defp build_one_job(%Job{} = job, default_uid, fire_base, opt_labels, opt_partition, pos) do
+    service = job.service
+    type = job.type
+    uid = job.uid
+    partition = job.partition
+    labels = job.labels
+    fire_time = job.fire_time
+
+    if valid_service?(service) and
+         (is_nil(type) or is_binary(type)) and
+         (is_nil(uid) or is_binary(uid)) and
+         (is_nil(partition) or (is_integer(partition) and partition >= 0)) and
+         (is_nil(labels) or valid_labels?(labels)) and
+         valid_fire_time?(fire_time) do
+      final_labels = merge_labels(labels || %{}, opt_labels)
+      final_partition = if opt_partition == nil, do: partition, else: opt_partition
+      final_uid = if uid == nil, do: Integer.to_string(default_uid), else: uid
+      final_fire = resolve_fire_time(fire_time, fire_base, pos)
+
+      %Job{
+        uid: final_uid,
+        service: Malla.get_service_name(service),
+        type: type,
+        fire_time: final_fire,
+        partition: final_partition,
+        labels: final_labels,
+        payload: job.payload,
+        errors: 0,
+        last_error: nil
+      }
+    else
+      build_from_parsed(parse!([job]), default_uid, fire_base, opt_labels, opt_partition, pos)
+    end
+  end
+
+  defp build_one_job(job, default_uid, fire_base, opt_labels, opt_partition, pos)
+       when is_map(job) and not is_struct(job) do
+    case job do
+      %{service: service, payload: payload} ->
+        if valid_service?(service) and valid_job_map?(job) do
+          type = Map.get(job, :type)
+          uid = Map.get(job, :uid)
+          partition = Map.get(job, :partition)
+          labels = Map.get(job, :labels, %{})
+          fire_time = Map.get(job, :fire_time)
+
+          final_labels = merge_labels(labels, opt_labels)
+          final_partition = if opt_partition == nil, do: partition, else: opt_partition
+          final_uid = if uid == nil, do: Integer.to_string(default_uid), else: uid
+          final_fire = resolve_fire_time(fire_time, fire_base, pos)
+
+          %Job{
+            uid: final_uid,
+            service: Malla.get_service_name(service),
+            type: type,
+            fire_time: final_fire,
+            partition: final_partition,
+            labels: final_labels,
+            payload: payload,
+            errors: 0,
+            last_error: nil
+          }
+        else
+          build_from_parsed(parse!([job]), default_uid, fire_base, opt_labels, opt_partition, pos)
+        end
+
+      _ ->
+        build_from_parsed(parse!([job]), default_uid, fire_base, opt_labels, opt_partition, pos)
+    end
+  end
+
+  defp build_one_job(job, default_uid, fire_base, opt_labels, opt_partition, pos) do
+    build_from_parsed(parse!([job]), default_uid, fire_base, opt_labels, opt_partition, pos)
+  end
+
+  defp build_from_parsed([job], default_uid, fire_base, opt_labels, opt_partition, pos) do
+    %Job{
+      uid: Keyword.get(job, :uid, default_uid) |> to_string(),
       service: Malla.get_service_name(job[:service]),
       type: job[:type],
-      fire_time: fire,
-      partition: partition,
-      labels: labels,
+      fire_time: resolve_fire_time(job[:fire_time], fire_base, pos),
+      partition: if(opt_partition == nil, do: job[:partition], else: opt_partition),
+      labels: merge_labels(job[:labels], opt_labels),
       payload: job[:payload],
       errors: 0,
       last_error: nil
     }
-
-    do_make_jobs(rest, id, fire_base, opts, pos + 1, [built | acc])
   end
+
+  defp valid_job_map?(map) do
+    Enum.all?(map, fn
+      {:service, v} -> valid_service?(v)
+      {:payload, _v} -> true
+      {:type, v} -> is_nil(v) or is_binary(v)
+      {:uid, v} -> is_binary(v)
+      {:partition, v} -> is_integer(v) and v >= 0
+      {:labels, v} -> valid_labels?(v)
+      {:fire_time, v} -> is_struct(v, DateTime) or is_struct(v, NaiveDateTime)
+      _ -> false
+    end)
+  end
+
+  defp valid_service?(val) when is_atom(val) and val not in [nil, true, false], do: true
+  defp valid_service?(val) when is_binary(val) and byte_size(val) > 0, do: true
+  defp valid_service?(_), do: false
+
+  defp valid_fire_time?(nil), do: true
+  defp valid_fire_time?(%DateTime{}), do: true
+  defp valid_fire_time?(%NaiveDateTime{}), do: true
+  defp valid_fire_time?(_), do: false
+
+  defp valid_labels?(map) when is_map(map) and map_size(map) == 0 and not is_struct(map),
+    do: true
+
+  defp valid_labels?(map) when is_map(map) and not is_struct(map) do
+    Enum.all?(map, fn {k, v} ->
+      (is_atom(k) or is_binary(k)) and
+        (is_binary(v) or is_integer(v) or is_atom(v) or is_float(v))
+    end)
+  end
+
+  defp valid_labels?(_), do: false
+
+  defp merge_labels(labels, nil), do: labels
+  defp merge_labels(labels, opts_labels), do: Map.merge(labels, opts_labels)
+
+  defp resolve_fire_time(nil, fire_base, pos),
+    do: DateTime.from_unix!(fire_base + pos, :microsecond)
+
+  defp resolve_fire_time(%DateTime{} = fire_time, _fire_base, pos),
+    do: fire_time |> DateTime.shift_zone!("Etc/UTC") |> DateTime.add(pos, :microsecond)
+
+  defp resolve_fire_time(%NaiveDateTime{} = fire_time, _fire_base, pos),
+    do: NaiveDateTime.add(fire_time, pos, :microsecond) |> DateTime.from_naive!("Etc/UTC")
 
   @doc false
   def validate_service(val) when is_atom(val) and val not in [nil, true, false], do: {:ok, val}

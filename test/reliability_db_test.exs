@@ -174,6 +174,72 @@ defmodule MallaJobs.Test.SelfDeleteSvc do
   defcb jobs_error_delay(_job, _error), do: :default
 end
 
+defmodule MallaJobs.Test.NoDelaySvc do
+  @moduledoc false
+  # errors are due again at once
+  use Malla.Service,
+    plugins: [MallaJobs],
+    malla_jobs: [repo: MallaJobs.Test.ReliabilityRepo]
+
+  defcb jobs_process(%MallaJobs.Job{type: "bad_jobs", payload: to}) do
+    send(to, :bad_jobs_ran)
+    {:jobs, [%{service: __MODULE__, payload: 1, partition: 99}]}
+  end
+
+  # loses the connection of the worker, and the row with it
+  defcb jobs_process(%MallaJobs.Job{type: "vanish", uid: uid, payload: to}) do
+    alias MallaJobs.Test.ReliabilityRepo, as: Repo
+
+    Repo.query!(
+      "SELECT pg_terminate_backend(l.pid) FROM pg_locks l WHERE l.pid <> pg_backend_pid() " <>
+        "AND l.relation = 'pending_jobs'::regclass AND l.mode = 'RowShareLock'"
+    )
+
+    Repo.query!("DELETE FROM pending_jobs WHERE uid = $1", [uid])
+    send(to, :vanished)
+    :done
+  end
+
+  defcb jobs_process(%MallaJobs.Job{payload: to}) do
+    send(to, :next_ran)
+    :done
+  end
+
+  defcb jobs_error_delay(_job, _error), do: {:retry, 0}
+end
+
+defmodule MallaJobs.Test.PrefixRepo do
+  @moduledoc false
+  use Ecto.Repo, otp_app: :malla_jobs, adapter: Ecto.Adapters.Postgres
+
+  @impl true
+  def default_options(_operation), do: [prefix: "Jobs app"]
+end
+
+defmodule MallaJobs.Test.PrefixSvc do
+  @moduledoc false
+  use Malla.Service,
+    plugins: [MallaJobs],
+    malla_jobs: [repo: MallaJobs.Test.PrefixRepo]
+
+  defcb jobs_process(%MallaJobs.Job{payload: {to, reply}}) do
+    send(to, :prefix_ran)
+    reply
+  end
+end
+
+defmodule MallaJobs.Test.PrefixConcSvc do
+  @moduledoc false
+  use Malla.Service,
+    plugins: [MallaJobs],
+    malla_jobs: [repo: MallaJobs.Test.PrefixRepo, concurrency: 4]
+
+  defcb jobs_process(%MallaJobs.Job{payload: {to, reply}}) do
+    send(to, :prefix_ran)
+    reply
+  end
+end
+
 defmodule MallaJobs.ReliabilityDbTest do
   # Failure modes that need PostgreSQL: see test_helper.exs (MALLA_JOBS_TEST_DB_URL).
   # Each test starts its own service on the shared `pending_jobs` table.
@@ -188,8 +254,12 @@ defmodule MallaJobs.ReliabilityDbTest do
     DrainSvc,
     IdleSvc,
     LeakSvc,
+    NoDelaySvc,
     NoHandlerSvc,
     PoolSvc,
+    PrefixConcSvc,
+    PrefixRepo,
+    PrefixSvc,
     ReliabilityIdleRepo,
     ReliabilitySmallRepo,
     ReliabilityTimeoutRepo,
@@ -485,5 +555,92 @@ defmodule MallaJobs.ReliabilityDbTest do
 
     assert {:ok, %{payload: <<0, 1, 2>>}} =
              Worker.get_job("pre-2", service_id: ContSvc, decode: false)
+  end
+
+  test "batch UNNEST insert preserves nil fields and atom/string-keyed labels" do
+    start(ContSvc)
+    far = ~U[2099-01-01 00:00:00Z]
+
+    reqs = [
+      %{
+        service: ContSvc,
+        uid: "un-1",
+        type: nil,
+        payload: {:a, 1},
+        labels: %{tenant: "acme", count: 3},
+        fire_time: far
+      },
+      %{
+        service: ContSvc,
+        uid: "un-2",
+        type: "typed",
+        payload: "hello",
+        labels: %{"env" => "prod", "score" => 1.5},
+        fire_time: far
+      }
+    ]
+
+    assert {:ok, ["un-1", "un-2"]} = Worker.insert(reqs, service_id: ContSvc)
+
+    assert {:ok, j1} = Worker.get_job("un-1", service_id: ContSvc)
+    assert j1.type == nil
+    assert j1.payload == {:a, 1}
+    assert j1.labels == %{"tenant" => "acme", "count" => 3}
+
+    assert {:ok, j2} = Worker.get_job("un-2", service_id: ContSvc)
+    assert j2.type == "typed"
+    assert j2.payload == "hello"
+    assert j2.labels == %{"env" => "prod", "score" => 1.5}
+  end
+
+  test "a failed {:jobs, new} that is due again at once waits for the next tick" do
+    start(NoDelaySvc)
+    insert(NoDelaySvc, type: "bad_jobs", payload: self())
+    Process.sleep(2_500)
+    Repo.query!("DELETE FROM pending_jobs")
+    assert count(:bad_jobs_ran, 0) in 2..5
+  end
+
+  test "the worker goes on when its connection and the row of its job are gone" do
+    start(NoDelaySvc)
+    worker = Worker.get_master(NoDelaySvc, 0)
+    insert(NoDelaySvc, type: "vanish", payload: self())
+    assert_receive :vanished, 5_000
+    insert(NoDelaySvc, payload: self())
+    assert_receive :next_ran, 5_000
+    assert Worker.get_master(NoDelaySvc, 0) == worker
+  end
+
+  test "every statement follows the default prefix of the repo", %{url: url} do
+    start_supervised!({PrefixRepo, url: url, pool_size: 5, log: false})
+    Repo.query!(~s(DROP SCHEMA IF EXISTS "Jobs app" CASCADE))
+    Repo.query!(~s(CREATE SCHEMA "Jobs app"))
+    on_exit(fn -> Repo.query!(~s(DROP SCHEMA IF EXISTS "Jobs app" CASCADE)) end)
+
+    Repo.query!(~s[CREATE TABLE "Jobs app".pending_jobs (LIKE public.pending_jobs INCLUDING ALL)])
+
+    for svc <- [PrefixSvc, PrefixConcSvc] do
+      start(svc)
+      job = fn reply -> %{service: svc, payload: {self(), reply}} end
+      {:ok, _} = Worker.insert(job.(:done), service_id: svc)
+      {:ok, _} = Worker.insert([job.(:done), job.({:retry_secs, 60})], service_id: svc)
+      for _ <- 1..3, do: assert_receive(:prefix_ran, 3_000)
+
+      wait_until(fn ->
+        Repo.query!(~s(SELECT errors FROM "Jobs app".pending_jobs)).rows == [[1]]
+      end)
+
+      assert %{rows: [[0]]} = Repo.query!("SELECT count(*) FROM public.pending_jobs")
+      Repo.query!(~s(DELETE FROM "Jobs app".pending_jobs))
+      stop_supervised!(svc)
+    end
+  end
+
+  defp count(msg, n) do
+    receive do
+      ^msg -> count(msg, n + 1)
+    after
+      100 -> n
+    end
   end
 end

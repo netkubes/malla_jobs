@@ -141,7 +141,7 @@ defmodule MallaJobs.PeriodicTest do
     # the early processes are now children of the supervisor
     children = Supervisor.which_children(MallaJobs.Supervisor)
     assert {_, ^early, _, _} = List.keyfind(children, MallaJobs.Periodic.Server, 0)
-    assert length(children) == 2
+    assert length(children) == 3
   end
 
   test "a crash of the server keeps the registered tasks" do

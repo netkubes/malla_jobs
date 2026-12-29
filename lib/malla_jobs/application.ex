@@ -4,7 +4,8 @@ defmodule MallaJobs.Application do
 
   @impl true
   def start(_type, _args) do
-    children = [MallaJobs.Periodic.Table, MallaJobs.Periodic.Server]
+    pg = %{id: :pg, start: {:pg, :start_link, [MallaJobs.Workers]}}
+    children = [pg, MallaJobs.Periodic.Table, MallaJobs.Periodic.Server]
     Supervisor.start_link(children, strategy: :one_for_one, name: MallaJobs.Supervisor)
   end
 end

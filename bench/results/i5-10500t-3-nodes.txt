@@ -1,0 +1,111 @@
+Three nodes. See the header of the file for the machine; every node is an LXC with 3 cores and 2 GB, plus one with 5 cores and 4 GB for PostgreSQL 17, all on the same host. net_ticktime 8 unless said.
+pNcM: N partitions with concurrency M. 'spread': one third of the partitions on each node. -1 ms: about 10 ms of CPU.
+
+## All the nodes take jobs from every partition (concurrency > 1), initial heap of 1598 words per job
+
+cpu jobs|malla p3c32|933/s 944/s 939/s 939/s, end of each node in ms: 3854,3849,3859 / 3813,3801,3809 / 3830,3835,3834 / 3825,3832,3835, cpu per job 7.41-7.49 ms
+cpu jobs|oban 3x32 cd1|888/s 891/s 887/s 888/s, end of each node in ms: 4030,4043,4054 / 4015,4039,4018 / 4035,4040,4060 / 4052,4017,4020, cpu per job 7.83-7.86 ms
+cpu jobs|malla p3c8|887/s 891/s 895/s 887/s, cpu per job 7.74-7.78 ms
+cpu jobs|oban 3x8 cd1|849/s 855/s 848/s 848/s, cpu per job 8.07-8.11 ms
+cpu jobs|malla p3c32, shared partitions but the default heap|841/s 840/s 844/s 838/s, cpu per job 8.28-8.32 ms
+job of 150000 phash2 alone, p50 in us|malla, default heap 5289 5252|malla, 1598 words 4752 4733|oban 4985-5004
+lat|malla p3c32|same node: 145 jobs p50=3.7 p99=10.0 ms | another node: 305 jobs p50=3.9 p99=9.4 ms (default heap)
+lat|malla p48c1|same node: 136 jobs p50=2.3 p99=4.4 ms | another node: 314 jobs p50=2.5 p99=8.2 ms (default heap)
+lat|oban 3x32 cd5|another node: 450 jobs p50=9.5 p99=16.7 ms
+lat|oban 3x32 cd1|another node: 450 jobs p50=6.4 p99=11.6 ms
+drain 20ms|malla p3c32|3681/s [3620..3718] nodes=[2069, 1982, 1949] repeated=0
+drain 20ms|malla p3c32|3694/s [3671..3695] nodes=[2068, 2016, 1916] repeated=0
+drain 20ms|oban 3x32 cd5|2883/s [2880..2883] nodes=[2016, 1973, 2011] repeated=0
+drain 20ms|oban 3x32 cd1|3385/s [3373..3407] nodes=[1997, 2007, 1996] repeated=0
+drain 20ms|malla p3c100|10855/s [10851..10878] nodes=[4038, 3977, 3985] repeated=0
+drain 20ms|malla p3c100|10850/s [10834..11022] nodes=[4019, 3949, 4032] repeated=0
+drain 20ms|oban 3x100 cd5|7615/s [7506..7709] nodes=[3837, 4050, 4113] repeated=0
+drain 20ms|oban 3x100 cd1|7691/s [7667..7911] nodes=[4079, 4072, 3849] repeated=0
+drain 0ms|malla p3c32|12566/s [12407..12656] nodes=[4195, 3978, 3827] repeated=0
+drain 0ms|malla p3c100|37283/s [31762..38951] nodes=[4244, 5457, 5299] repeated=0
+drain 0ms|malla p48c1|12386/s [12257..12416] nodes=[4000, 4000, 4000] repeated=0
+drain 0ms|oban 3x32 cd1|8860/s [8785..9074] nodes=[2037, 2011, 1952] repeated=0
+drain 0ms|oban 3x100 cd5|12350/s [11764..12403] nodes=[2974, 2926, 3100] repeated=0
+drain 0ms|oban 3x100 cd1|12557/s [12236..12752] nodes=[3006, 2922, 3072] repeated=0
+mixed|malla p3c32|total=7796/s insert=7819/s lat p50=4.7 p99=13.0 ms
+mixed|malla p48c1|total=6380/s insert=6398/s lat p50=4.0 p99=15.9 ms
+mixed|oban 3x32 cd5|total=5963/s insert=6233/s lat p50=38.6 p99=69.9 ms
+mixed|oban 3x32 cd1|total=6025/s insert=6054/s lat p50=10.2 p99=17.9 ms
+empty jobs of 5 ms|malla p3c8|2330/s cpu_per_job=1.287ms
+empty jobs of 5 ms|malla p3c8|2348/s cpu_per_job=1.27ms
+empty jobs of 5 ms|oban 3x8 cd1|1989/s cpu_per_job=1.078ms
+empty jobs of 5 ms|oban 3x8 cd1|1974/s cpu_per_job=1.128ms
+empty jobs of 5 ms|malla p3c32|8488/s cpu_per_job=0.518ms
+empty jobs of 5 ms|malla p3c32|8529/s cpu_per_job=0.537ms
+empty jobs of 5 ms|oban 3x32 cd1|6298/s cpu_per_job=0.645ms
+empty jobs of 5 ms|oban 3x32 cd1|6330/s cpu_per_job=0.652ms
+failure stop|malla p3c32|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=4.0 p99=8.1 max=17.3 ms, >2s: 0 | insert max=8.9 ms | nodes=[295, 1330, 1257] masters=[%{"n2" => 1, "n3" => 2}]
+failure stop|oban 3x32 cd5|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=8.3 p99=14.4 max=17.4 ms, >2s: 0 | insert max=9.1 ms | nodes=[217, 1311, 1354]
+failure halt|malla p3c32|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=7 (last one after 35587.2 ms) | wait after the failure p50=4.1 p99=7.7 max=17.0 ms, >2s: 0 | insert max=8.7 ms | nodes=[254, 1289, 1339]
+failure halt|oban 3x32 cd5|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=3 (last one after 36401.0 ms) | wait after the failure p50=8.1 p99=13.9 max=16.5 ms, >2s: 0 | insert max=8.5 ms | nodes=[284, 1213, 1385]
+failure cut|malla p3c32|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=4.2 p99=88.8 max=221.8 ms, >2s: 0 | insert max=8.9 ms | nodes=[304, 1292, 1286] masters=[%{"n1" => 3}]
+failure cut|oban 3x32 cd5|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=8.3 p99=14.4 max=18.9 ms, >2s: 0 | insert max=8.9 ms | nodes=[171, 1334, 1377]
+failure isolate|malla p3c32|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=11 run_again=11 (last one after 35590.7 ms) | wait after the failure p50=4.2 p99=86.9 max=154.5 ms, >2s: 0 | insert max=8.8 ms | nodes=[287, 1260, 1346]
+failure isolate|oban 3x32 cd5|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=7 run_again=7 (last one after 36290.3 ms) | wait after the failure p50=8.2 p99=14.2 max=17.6 ms, >2s: 0 | insert max=8.9 ms | nodes=[277, 1338, 1274]
+failure isolate|malla p3c32|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=6 run_again=6 (last one after 35619.8 ms) | wait after the failure p50=4.5 p99=170.2 max=652.0 ms, >2s: 0 | insert max=9.1 ms | nodes=[269, 1306, 1313] (net_ticktime 60)
+
+## Before that change: each partition on the node of its master
+
+before balancing 1|12 partitions|one after another=[12, 0, 0] at once=[0, 0, 12] after a rolling restart=[12, 0, 0]
+before balancing 2|12 partitions|one after another=[12, 0, 0] at once=[5, 7, 0] after a rolling restart=[0, 12, 0]
+before balancing 3|12 partitions|one after another=[12, 0, 0] at once=[12, 0, 0] after a rolling restart=[12, 0, 0]
+lat|malla p3c32|same node: 146 jobs p50=3.7 p99=7.2 ms | another node: 304 jobs p50=3.8 p99=7.3 ms
+lat|malla p48c1|same node: 160 jobs p50=2.3 p99=5.6 ms | another node: 290 jobs p50=2.5 p99=5.8 ms
+lat|oban 3x32 cd5|same node: - | another node: 450 jobs p50=9.2 p99=14.3 ms
+lat|oban 3x32 cd1|same node: - | another node: 450 jobs p50=6.3 p99=10.0 ms
+drain 20ms|malla p3c32|3494/s [3494..3555] nodes=[6000, 0, 0] repeated=0
+drain 20ms|malla p3c32 spread|3532/s [3517..3574] nodes=[2000, 2000, 2000] repeated=0
+drain 20ms|oban 3x32 cd5|2824/s [2821..2840] nodes=[1991, 2021, 1988] repeated=0
+drain 20ms|oban 3x32 cd1|3376/s [3326..3379] nodes=[2020, 1986, 1994] repeated=0
+drain 20ms|malla p3c100|10576/s [10478..10921] nodes=[12000, 0, 0] repeated=0
+drain 20ms|malla p3c100 spread|10622/s [10605..10643] nodes=[4000, 4000, 4000] repeated=0
+drain 20ms|oban 3x100 cd5|7373/s [7163..7488] nodes=[4093, 3971, 3936] repeated=0
+drain 20ms|oban 3x100 cd1|7237/s [7113..7904] nodes=[3952, 4040, 4008] repeated=0
+drain 0ms|malla p3c32 spread|13489/s [13149..14111] nodes=[4000, 4000, 4000] repeated=0
+drain 0ms|malla p3c100 spread|28645/s [27670..30150] nodes=[5000, 5000, 5000] repeated=0
+drain 0ms|malla p48c1 spread|12380/s [12342..12647] nodes=[4000, 4000, 4000] repeated=0
+drain 0ms|oban 3x32 cd1|8844/s [8762..9107] nodes=[2091, 1938, 1971] repeated=0
+drain 0ms|oban 3x100 cd5|12163/s [11547..12299] nodes=[3060, 2996, 2944] repeated=0
+drain 0ms|oban 3x100 cd1|12636/s [12464..12677] nodes=[3130, 2948, 2922] repeated=0
+mixed|malla p3c32 spread|total=8431/s insert=8459/s lat p50=6.9 p99=19.2 ms
+mixed|malla p48c1 spread|total=6311/s insert=6313/s lat p50=3.9 p99=15.2 ms
+mixed|oban 3x32 cd5|total=5917/s insert=6035/s lat p50=36.8 p99=61.2 ms
+mixed|oban 3x32 cd1|total=5968/s insert=5984/s lat p50=9.9 p99=16.5 ms
+failure halt|malla p3c32 spread|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=7 (last one after 36562.9 ms) | wait after the failure p50=4.1 p99=8.3 max=17.6 ms, >2s: 0 | insert max=14.3 ms | nodes=[294, 1615, 973]
+failure halt|malla p48c1 spread|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=6 (last one after 555.7 ms) | wait after the failure p50=32.0 p99=623.2 max=927.2 ms, >2s: 0 | insert max=60.8 ms | nodes=[259, 928, 1695]
+failure halt|oban 3x32 cd5|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=11 (last one after 36301.1 ms) | wait after the failure p50=8.2 p99=14.0 max=18.0 ms, >2s: 0 | insert max=9.0 ms | nodes=[294, 1292, 1296]
+failure cut|malla p3c32 spread|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=4.3 p99=756.2 max=1005.0 ms, >2s: 0 | insert max=8.8 ms | nodes=[558, 922, 1402] masters=[%{"n1" => 3}]
+failure cut|malla p48c1 spread|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=106.6 p99=2075.1 max=2855.2 ms, >2s: 27 | insert max=95.4 ms | nodes=[721, 1188, 973] masters=[%{"n1" => 48}]
+failure cut|oban 3x32 cd5|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=8.3 p99=14.1 max=16.6 ms, >2s: 0 | insert max=8.9 ms | nodes=[304, 1302, 1276]
+failure isolate|malla p3c32 spread|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=6 run_again=6 (last one after 36549.0 ms) | wait after the failure p50=4.5 p99=8639.0 max=9137.9 ms, >2s: 351 | insert max=8.9 ms | nodes=[272, 1630, 986]
+failure isolate|malla p48c1 spread|timeout inserted=2882 insert_errors=0 not_ended=0 left=9->9 ended_twice=0 run_again=0 | wait after the failure p50=172.5 p99=11390.6 max=11943.9 ms, >2s: 636 | insert max=107.4 ms | nodes=[285, 1081, 1516]
+drain -1ms|malla p3c32|537/s [537..539] nodes=[3000, 0, 0] repeated=0
+drain -1ms|malla p3c32 spread|638/s [634..643] nodes=[1000, 1000, 1000] repeated=0
+drain -1ms|oban 3x32 cd1|746/s [745..747] nodes=[1473, 773, 754] repeated=0
+failure stop|malla p3c32 spread|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=4.1 p99=10.2 max=175.5 ms, >2s: 0 | insert max=8.7 ms | nodes=[272, 982, 1628] masters=[%{"n2" => 1, "n3" => 2}]
+failure stop|malla p48c1 spread|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=4.3 p99=690.1 max=1005.7 ms, >2s: 0 | insert max=8.5 ms | nodes=[294, 1204, 1384] masters=[%{"n2" => 22, "n3" => 26}]
+failure stop|oban 3x32 cd5|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=0 run_again=0 | wait after the failure p50=8.3 p99=13.7 max=18.8 ms, >2s: 0 | insert max=8.8 ms | nodes=[244, 1238, 1400]
+failure isolate|oban 3x32 cd5|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=10 run_again=10 (last one after 36296.2 ms) | wait after the failure p50=8.4 p99=14.3 max=18.2 ms, >2s: 0 | insert max=8.7 ms | nodes=[252, 1219, 1421]
+failure isolate|malla p48c1 spread|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=10 run_again=10 (last one after 20503.4 ms) | wait after the failure p50=188.2 p99=11686.0 max=12170.4 ms, >2s: 640 | insert max=140.4 ms | nodes=[289, 1005, 1598]
+failure isolate|malla p3c32 spread|done inserted=2882 insert_errors=0 not_ended=0 left=0->0 ended_twice=5 run_again=5 (last one after 5.26e4 ms) | wait after the failure p50=4.5 p99=52067.4 max=52567.6 ms, >2s: 680 | insert max=8.7 ms | nodes=[252, 1644, 991]
+bal|staggered start [12, 0, 0] -> 4,4,4 in 7.3 s | after a rolling restart [0, 12, 0] -> 4,4,4 in 9.5 s
+move|malla p12c8|inserted=2882 not_ended=0 ended_twice=0 masters=[4, 4, 4] wait p50=3.9 p99=10.4 max=161.2 ms nodes=[1656, 640, 586]
+move|malla p48c1|inserted=2882 not_ended=0 ended_twice=0 masters=[16, 16, 16] wait p50=137.0 p99=15721.6 max=18634.7 ms nodes=[1550, 673, 659]
+cpu jobs by node|malla p3c32|total 856/s jobs=[1200, 1200, 1200] end_ms=[4207, 3775, 4192] rate_first_2s=[274, 317, 267] job_ms=[81.0, 68.5, 75.4]
+cpu jobs by node|malla p3c32|total 855/s jobs=[1200, 1200, 1200] end_ms=[3985, 3800, 4210] rate_first_2s=[278, 327, 262] job_ms=[75.3, 70.8, 74.8]
+cpu jobs by node|malla p12c8|total 847/s jobs=[1200, 1200, 1200] end_ms=[3586, 4216, 4251] rate_first_2s=[329, 258, 248] job_ms=[75.1, 77.4, 79.2]
+cpu jobs by node|malla p12c8|total 804/s jobs=[1200, 1200, 1200] end_ms=[4480, 4258, 3536] rate_first_2s=[232, 260, 334] job_ms=[88.6, 75.6, 75.3]
+cpu jobs by node|oban 3x32 cd1|total 896/s jobs=[1086, 1177, 1337] end_ms=[3998, 4011, 4020] rate_first_2s=[246, 312, 327] job_ms=[36.9, 34.5, 36.2]
+cpu jobs by node|oban 3x32 cd1|total 902/s jobs=[1102, 1160, 1338] end_ms=[3993, 3990, 3981] rate_first_2s=[285, 304, 310] job_ms=[39.3, 36.5, 36.5]
+cpu jobs by node|oban 3x32 cd5|total 898/s jobs=[1261, 1252, 1087] end_ms=[3985, 3953, 4009] rate_first_2s=[288, 341, 267] job_ms=[36.8, 33.3, 35.5]
+cpu jobs by node|oban 3x32 cd5|total 902/s jobs=[977, 1225, 1398] end_ms=[3977, 3983, 3991] rate_first_2s=[224, 326, 343] job_ms=[37.7, 32.7, 33.6]
+
+Second run of the CPU jobs:
+drain -1ms|malla p3c32|831/s [635..849] nodes=[2132, 426, 442] repeated=0
+drain -1ms|malla p3c32 spread|814/s [812..861] nodes=[1000, 1000, 1000] repeated=0
+drain -1ms|oban 3x32 cd1|898/s [893..898] nodes=[960, 915, 1125] repeated=0

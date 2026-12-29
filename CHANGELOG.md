@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.2.0 (2026-12-29)
+
+To upgrade, see [Upgrading from 0.1](guides/05-production-and-testing.md#upgrading-from-0-1). Nodes with both versions can run side by side during a deploy, with `concurrency: 1`.
+
+### Added
+
+- `:concurrency` (default `1`), the number of jobs of a partition that run at a time. Above `1` jobs are leased instead of locked, which needs `MallaJobs.Migrations.PendingJobs01` (`locked_until` and `locked_by`), and their strict order is lost:
+  - The workers of all the nodes take jobs from every partition. `:concurrency` and `:rates` are for the whole cluster: each node gets a part of them that changes as nodes come and go.
+  - Due jobs are claimed in one statement, and no connection is held while handlers run.
+  - Outcomes that are ready together are written together, so a commit serves many jobs.
+  - Hooks run in the slot of their job and in parallel, so a slow one does not hold back the others.
+  - Only the holder of the lease writes the outcome, and tries again while the lease lasts if the database does not take it.
+  - A worker that restarts, or that ends while its node is reachable, has its leases released at once. When the connection to a node is lost, its leases have to expire, as its jobs may still be running.
+- `:rebalance` (default `true`): partition masters spread evenly over the nodes running the service.
+- With `PendingJobs01` applied, workers with `concurrency: 1` leave alone the jobs that another node has leased, so nodes with different `:concurrency` can run side by side during a deploy.
+- Guides: how to upgrade, what happens with unreachable nodes, and benchmarks on durable storage and with three nodes.
+
+### Changed
+
+- **Partitions move between nodes by default.** Before, the first node to start kept them all until it stopped. Set `rebalance: false` for the former behaviour.
+- `MallaJobs.migrations/0` returns two migrations, and `MallaJobs.migrate/2` runs both.
+
+### Performance
+
+- The process of a job starts with a heap of 12 KB instead of 2 KB, so handlers that make garbage spend less time collecting it (about 10% less CPU in the benchmark of 10 ms of CPU per job).
+- Inserts of several jobs, also those of `{:jobs, jobs}`, take a single PostgreSQL `UNNEST` statement whatever their number, and single inserts validate faster.
+- After a wake, with `concurrency: 1` and no `:rates`, the next job is locked directly: two roundtrips before the handler instead of three.
+- Hooks that a service does not define cost nothing, and a single process per worker watches its jobs.
+
 ## 0.1.0 (2026-12-22)
 
 - Initial open-source release.

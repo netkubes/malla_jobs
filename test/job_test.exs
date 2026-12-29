@@ -125,4 +125,30 @@ defmodule MallaJobs.JobTest do
     seconds = Enum.map(jobs, &DateTime.truncate(&1.fire_time, :second))
     assert Enum.uniq(seconds) |> length() == 1
   end
+
+  test "fast path still rejects invalid keys, labels, fire_times, and structs with NimbleOptions.ValidationError" do
+    assert_raise NimbleOptions.ValidationError, fn ->
+      Job.make_jobs(Map.put(req(), :extra_key, 1))
+    end
+
+    assert_raise NimbleOptions.ValidationError, fn ->
+      Job.make_jobs(Map.put(req(), :labels, %{1 => "bad_key"}))
+    end
+
+    assert_raise NimbleOptions.ValidationError, fn ->
+      Job.make_jobs(Map.put(req(), :labels, %{"k" => [1, 2]}))
+    end
+
+    assert_raise NimbleOptions.ValidationError, fn ->
+      Job.make_jobs(Map.put(req(), :fire_time, "2026-01-01"))
+    end
+
+    assert_raise NimbleOptions.ValidationError, fn ->
+      Job.make_jobs(%Job{service: MallaJobs.JobTest, payload: 1, labels: %{"k" => %{}}})
+    end
+
+    assert_raise NimbleOptions.ValidationError, fn ->
+      Job.make_jobs(req(), labels: %{"k" => {:bad, :val}})
+    end
+  end
 end

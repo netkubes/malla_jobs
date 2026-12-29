@@ -6,8 +6,8 @@
     "elixir": "1.20.4",
     "cores": 12,
     "footprint": {
-      "malla_jobs_files": 9,
-      "malla_jobs_loc": 2475,
+      "malla_jobs_files": 13,
+      "malla_jobs_loc": 4300,
       "oban_files": 70,
       "oban_loc": 14164
     },
@@ -20,495 +20,495 @@
   "scenario_1_enqueue": [
     {
       "max": {
-        "jobs_per_sec": 10069.8,
-        "wall_ms": 1366.82
+        "jobs_per_sec": 12951.0,
+        "wall_ms": 830.36
       },
       "min": {
-        "jobs_per_sec": 7316.3,
-        "wall_ms": 993.07
+        "jobs_per_sec": 12043.0,
+        "wall_ms": 772.14
       },
       "name": "malla_etf_single",
       "median": {
-        "jobs_per_sec": 7863.6,
-        "wall_ms": 1271.68
+        "jobs_per_sec": 12376.4,
+        "wall_ms": 807.99
       }
     },
     {
       "max": {
-        "jobs_per_sec": 9125.6,
-        "wall_ms": 1394.99
+        "jobs_per_sec": 12337.1,
+        "wall_ms": 893.47
       },
       "min": {
-        "jobs_per_sec": 7168.5,
-        "wall_ms": 1095.82
+        "jobs_per_sec": 11192.3,
+        "wall_ms": 810.57
       },
       "name": "malla_json_single",
       "median": {
-        "jobs_per_sec": 7726.5,
-        "wall_ms": 1294.24
+        "jobs_per_sec": 11814.3,
+        "wall_ms": 846.43
       }
     },
     {
       "max": {
-        "jobs_per_sec": 8737.0,
-        "wall_ms": 1241.37
+        "jobs_per_sec": 9561.5,
+        "wall_ms": 1102.1
       },
       "min": {
-        "jobs_per_sec": 8055.6,
-        "wall_ms": 1144.55
+        "jobs_per_sec": 9073.6,
+        "wall_ms": 1045.86
       },
       "name": "oban_pg_notifier_single",
       "median": {
-        "jobs_per_sec": 8728.6,
-        "wall_ms": 1145.65
+        "jobs_per_sec": 9156.0,
+        "wall_ms": 1092.18
       }
     },
     {
       "max": {
-        "jobs_per_sec": 5104.2,
-        "wall_ms": 2106.17
+        "jobs_per_sec": 4483.8,
+        "wall_ms": 3651.76
       },
       "min": {
-        "jobs_per_sec": 4748.0,
-        "wall_ms": 1959.15
+        "jobs_per_sec": 2738.4,
+        "wall_ms": 2230.25
       },
       "name": "oban_postgres_notifier_single",
       "median": {
-        "jobs_per_sec": 4992.2,
-        "wall_ms": 2003.11
+        "jobs_per_sec": 2880.1,
+        "wall_ms": 3472.16
       }
     },
     {
       "max": {
-        "jobs_per_sec": 57397.7,
-        "wall_ms": 321.34
+        "jobs_per_sec": 117852.3,
+        "wall_ms": 94.12
       },
       "min": {
-        "jobs_per_sec": 31120.1,
-        "wall_ms": 174.22
+        "jobs_per_sec": 106251.9,
+        "wall_ms": 84.85
       },
       "name": "malla_etf_batch100",
       "median": {
-        "jobs_per_sec": 40175.8,
-        "wall_ms": 248.91
+        "jobs_per_sec": 117789.8,
+        "wall_ms": 84.9
       }
     },
     {
       "max": {
-        "jobs_per_sec": 74036.2,
-        "wall_ms": 187.13
+        "jobs_per_sec": 119931.4,
+        "wall_ms": 89.35
       },
       "min": {
-        "jobs_per_sec": 53440.2,
-        "wall_ms": 135.07
+        "jobs_per_sec": 111915.7,
+        "wall_ms": 83.38
       },
       "name": "malla_json_batch100",
       "median": {
-        "jobs_per_sec": 62727.4,
-        "wall_ms": 159.42
+        "jobs_per_sec": 116829.3,
+        "wall_ms": 85.59
       }
     },
     {
       "max": {
-        "jobs_per_sec": 43957.2,
-        "wall_ms": 241.06
+        "jobs_per_sec": 42766.7,
+        "wall_ms": 256.3
       },
       "min": {
-        "jobs_per_sec": 41483.3,
-        "wall_ms": 227.49
+        "jobs_per_sec": 39016.5,
+        "wall_ms": 233.83
       },
       "name": "oban_pg_notifier_batch100",
       "median": {
-        "jobs_per_sec": 43608.5,
-        "wall_ms": 229.31
+        "jobs_per_sec": 42409.4,
+        "wall_ms": 235.8
       }
     },
     {
       "max": {
-        "jobs_per_sec": 39890.1,
-        "wall_ms": 265.38
+        "jobs_per_sec": 40470.6,
+        "wall_ms": 274.16
       },
       "min": {
-        "jobs_per_sec": 37682.0,
-        "wall_ms": 250.69
+        "jobs_per_sec": 36475.6,
+        "wall_ms": 247.09
       },
       "name": "oban_postgres_notifier_batch100",
       "median": {
-        "jobs_per_sec": 37861.6,
-        "wall_ms": 264.12
+        "jobs_per_sec": 39138.9,
+        "wall_ms": 255.5
       }
     }
   ],
   "scenario_2_latency": [
     {
       "max": {
-        "dispatch_p50_ms": 1.93,
-        "dispatch_p95_ms": 19.12,
-        "dispatch_p99_ms": 30.93,
-        "e2e_p50_ms": 3.86,
-        "e2e_p95_ms": 23.17,
-        "e2e_p99_ms": 41.85
+        "dispatch_p50_ms": 1.06,
+        "dispatch_p95_ms": 1.94,
+        "dispatch_p99_ms": 4.15,
+        "e2e_p50_ms": 2.14,
+        "e2e_p95_ms": 4.31,
+        "e2e_p99_ms": 6.5
       },
       "min": {
-        "dispatch_p50_ms": 1.7,
-        "dispatch_p95_ms": 17.5,
-        "dispatch_p99_ms": 20.84,
-        "e2e_p50_ms": 3.26,
-        "e2e_p95_ms": 21.87,
-        "e2e_p99_ms": 30.16
+        "dispatch_p50_ms": 0.7,
+        "dispatch_p95_ms": 1.43,
+        "dispatch_p99_ms": 1.68,
+        "e2e_p50_ms": 1.48,
+        "e2e_p95_ms": 2.82,
+        "e2e_p99_ms": 4.26
       },
       "name": "malla_direct_wake",
       "median": {
-        "dispatch_p50_ms": 1.8,
-        "dispatch_p95_ms": 18.19,
-        "dispatch_p99_ms": 22.4,
-        "e2e_p50_ms": 3.51,
-        "e2e_p95_ms": 22.8,
-        "e2e_p99_ms": 36.3
+        "dispatch_p50_ms": 0.74,
+        "dispatch_p95_ms": 1.44,
+        "dispatch_p99_ms": 2.96,
+        "e2e_p50_ms": 1.63,
+        "e2e_p95_ms": 3.43,
+        "e2e_p99_ms": 4.34
       }
     },
     {
       "max": {
-        "dispatch_p50_ms": 10.13,
-        "dispatch_p95_ms": 28.17,
-        "dispatch_p99_ms": 35.35,
-        "e2e_p50_ms": 13.68,
-        "e2e_p95_ms": 35.38,
-        "e2e_p99_ms": 50.17
+        "dispatch_p50_ms": 8.55,
+        "dispatch_p95_ms": 11.51,
+        "dispatch_p99_ms": 13.18,
+        "e2e_p50_ms": 10.73,
+        "e2e_p95_ms": 14.27,
+        "e2e_p99_ms": 21.47
       },
       "min": {
-        "dispatch_p50_ms": 9.22,
-        "dispatch_p95_ms": 12.22,
-        "dispatch_p99_ms": 14.74,
-        "e2e_p50_ms": 12.62,
-        "e2e_p95_ms": 18.91,
-        "e2e_p99_ms": 32.19
+        "dispatch_p50_ms": 7.42,
+        "dispatch_p95_ms": 11.21,
+        "dispatch_p99_ms": 12.7,
+        "e2e_p50_ms": 9.81,
+        "e2e_p95_ms": 13.75,
+        "e2e_p99_ms": 14.72
       },
       "name": "oban_postgres_notifier",
       "median": {
-        "dispatch_p50_ms": 9.84,
-        "dispatch_p95_ms": 24.77,
-        "dispatch_p99_ms": 31.55,
-        "e2e_p50_ms": 12.77,
-        "e2e_p95_ms": 32.3,
-        "e2e_p99_ms": 45.97
+        "dispatch_p50_ms": 8.24,
+        "dispatch_p95_ms": 11.37,
+        "dispatch_p99_ms": 13.0,
+        "e2e_p50_ms": 9.98,
+        "e2e_p95_ms": 13.91,
+        "e2e_p99_ms": 16.79
       }
     },
     {
       "max": {
-        "dispatch_p50_ms": 9.73,
-        "dispatch_p95_ms": 14.41,
-        "dispatch_p99_ms": 24.36,
-        "e2e_p50_ms": 11.69,
-        "e2e_p95_ms": 17.78,
-        "e2e_p99_ms": 33.92
+        "dispatch_p50_ms": 8.85,
+        "dispatch_p95_ms": 12.93,
+        "dispatch_p99_ms": 16.09,
+        "e2e_p50_ms": 10.25,
+        "e2e_p95_ms": 15.84,
+        "e2e_p99_ms": 24.58
       },
       "min": {
-        "dispatch_p50_ms": 8.82,
-        "dispatch_p95_ms": 12.37,
-        "dispatch_p99_ms": 14.09,
-        "e2e_p50_ms": 10.83,
-        "e2e_p95_ms": 15.11,
-        "e2e_p99_ms": 16.36
+        "dispatch_p50_ms": 8.63,
+        "dispatch_p95_ms": 11.39,
+        "dispatch_p99_ms": 12.06,
+        "e2e_p50_ms": 10.02,
+        "e2e_p95_ms": 12.6,
+        "e2e_p99_ms": 13.37
       },
       "name": "oban_pg_notifier",
       "median": {
-        "dispatch_p50_ms": 9.12,
-        "dispatch_p95_ms": 12.72,
-        "dispatch_p99_ms": 20.39,
-        "e2e_p50_ms": 11.5,
-        "e2e_p95_ms": 15.4,
-        "e2e_p99_ms": 30.98
+        "dispatch_p50_ms": 8.69,
+        "dispatch_p95_ms": 12.31,
+        "dispatch_p99_ms": 14.68,
+        "e2e_p50_ms": 10.11,
+        "e2e_p95_ms": 15.61,
+        "e2e_p99_ms": 18.67
       }
     }
   ],
   "scenario_3_fast_drain": [
     {
       "max": {
-        "beam_memory_mb": 74.6,
-        "jobs_per_sec": 6034.6,
+        "beam_memory_mb": 80.0,
+        "jobs_per_sec": 4286.3,
         "remaining_rows": 0,
-        "table_kb": 3464.0,
-        "wall_ms": 1788.12
+        "table_kb": 3568.0,
+        "wall_ms": 3325.26
       },
       "min": {
-        "beam_memory_mb": 71.8,
-        "jobs_per_sec": 5592.5,
+        "beam_memory_mb": 78.9,
+        "jobs_per_sec": 3007.3,
         "remaining_rows": 0,
         "table_kb": 3464.0,
-        "wall_ms": 1657.12
+        "wall_ms": 2333.01
       },
       "name": "malla_etf_c1",
       "median": {
-        "beam_memory_mb": 74.2,
-        "jobs_per_sec": 5625.7,
+        "beam_memory_mb": 79.9,
+        "jobs_per_sec": 4089.1,
         "remaining_rows": 0,
         "table_kb": 3464.0,
-        "wall_ms": 1777.56
+        "wall_ms": 2445.55
       }
     },
     {
       "max": {
-        "beam_memory_mb": 78.8,
-        "jobs_per_sec": 6102.3,
+        "beam_memory_mb": 79.6,
+        "jobs_per_sec": 4255.1,
         "remaining_rows": 0,
         "table_kb": 3216.0,
-        "wall_ms": 1792.13
+        "wall_ms": 2513.06
       },
       "min": {
-        "beam_memory_mb": 77.5,
-        "jobs_per_sec": 5580.0,
+        "beam_memory_mb": 79.2,
+        "jobs_per_sec": 3979.2,
         "remaining_rows": 0,
         "table_kb": 3216.0,
-        "wall_ms": 1638.73
+        "wall_ms": 2350.12
       },
       "name": "malla_json_c1",
       "median": {
-        "beam_memory_mb": 77.8,
-        "jobs_per_sec": 5953.9,
+        "beam_memory_mb": 79.4,
+        "jobs_per_sec": 3995.5,
         "remaining_rows": 0,
         "table_kb": 3216.0,
-        "wall_ms": 1679.57
+        "wall_ms": 2502.8
       }
     },
     {
       "max": {
-        "beam_memory_mb": 92.3,
-        "jobs_per_sec": 104.2,
+        "beam_memory_mb": 96.4,
+        "jobs_per_sec": 111.6,
         "remaining_rows": 10000,
-        "table_kb": 10056.0,
-        "wall_ms": 100359.27
+        "table_kb": 10592.0,
+        "wall_ms": 100356.8
       },
       "min": {
-        "beam_memory_mb": 87.8,
+        "beam_memory_mb": 91.3,
         "jobs_per_sec": 99.6,
         "remaining_rows": 10000,
-        "table_kb": 8896.0,
-        "wall_ms": 96013.83
+        "table_kb": 8496.0,
+        "wall_ms": 89604.82
       },
       "name": "oban_pg_c1",
       "median": {
-        "beam_memory_mb": 88.2,
-        "jobs_per_sec": 103.1,
+        "beam_memory_mb": 94.0,
+        "jobs_per_sec": 109.4,
         "remaining_rows": 10000,
-        "table_kb": 9416.0,
-        "wall_ms": 96957.01
+        "table_kb": 9464.0,
+        "wall_ms": 91373.79
       }
     },
     {
       "max": {
-        "beam_memory_mb": 89.1,
-        "jobs_per_sec": 14428.1,
+        "beam_memory_mb": 91.6,
+        "jobs_per_sec": 12396.5,
         "remaining_rows": 0,
-        "table_kb": 3928.0,
-        "wall_ms": 697.59
+        "table_kb": 3960.0,
+        "wall_ms": 896.37
       },
       "min": {
-        "beam_memory_mb": 87.3,
-        "jobs_per_sec": 14335.1,
+        "beam_memory_mb": 90.2,
+        "jobs_per_sec": 11156.1,
         "remaining_rows": 0,
         "table_kb": 3928.0,
-        "wall_ms": 693.09
+        "wall_ms": 806.68
       },
       "name": "malla_etf_c4",
       "median": {
-        "beam_memory_mb": 87.8,
-        "jobs_per_sec": 14414.6,
+        "beam_memory_mb": 91.4,
+        "jobs_per_sec": 11912.1,
         "remaining_rows": 0,
         "table_kb": 3928.0,
-        "wall_ms": 693.74
+        "wall_ms": 839.48
       }
     },
     {
       "max": {
-        "beam_memory_mb": 90.1,
-        "jobs_per_sec": 14420.2,
-        "remaining_rows": 0,
-        "table_kb": 3688.0,
-        "wall_ms": 706.83
-      },
-      "min": {
-        "beam_memory_mb": 88.1,
-        "jobs_per_sec": 14147.7,
+        "beam_memory_mb": 92.4,
+        "jobs_per_sec": 14493.1,
         "remaining_rows": 0,
         "table_kb": 3680.0,
-        "wall_ms": 693.47
+        "wall_ms": 1021.31
+      },
+      "min": {
+        "beam_memory_mb": 91.7,
+        "jobs_per_sec": 9791.3,
+        "remaining_rows": 0,
+        "table_kb": 3680.0,
+        "wall_ms": 689.98
       },
       "name": "malla_json_c4",
       "median": {
-        "beam_memory_mb": 89.3,
-        "jobs_per_sec": 14280.5,
+        "beam_memory_mb": 92.0,
+        "jobs_per_sec": 14310.8,
         "remaining_rows": 0,
         "table_kb": 3680.0,
-        "wall_ms": 700.25
+        "wall_ms": 698.77
       }
     },
     {
       "max": {
-        "beam_memory_mb": 99.6,
-        "jobs_per_sec": 403.8,
+        "beam_memory_mb": 106.9,
+        "jobs_per_sec": 450.6,
         "remaining_rows": 10000,
-        "table_kb": 12240.0,
-        "wall_ms": 25253.93
+        "table_kb": 12912.0,
+        "wall_ms": 22600.73
       },
       "min": {
-        "beam_memory_mb": 95.1,
-        "jobs_per_sec": 396.0,
+        "beam_memory_mb": 103.4,
+        "jobs_per_sec": 442.5,
         "remaining_rows": 10000,
-        "table_kb": 12040.0,
-        "wall_ms": 24765.27
+        "table_kb": 12176.0,
+        "wall_ms": 22192.57
       },
       "name": "oban_pg_c4",
       "median": {
-        "beam_memory_mb": 98.6,
-        "jobs_per_sec": 399.9,
+        "beam_memory_mb": 104.5,
+        "jobs_per_sec": 442.5,
         "remaining_rows": 10000,
-        "table_kb": 12104.0,
-        "wall_ms": 25004.33
+        "table_kb": 12488.0,
+        "wall_ms": 22598.41
       }
     },
     {
       "max": {
-        "beam_memory_mb": 97.6,
-        "jobs_per_sec": 19799.3,
+        "beam_memory_mb": 101.5,
+        "jobs_per_sec": 18884.9,
         "remaining_rows": 0,
         "table_kb": 3968.0,
-        "wall_ms": 523.05
+        "wall_ms": 563.53
       },
       "min": {
-        "beam_memory_mb": 96.3,
-        "jobs_per_sec": 19118.7,
+        "beam_memory_mb": 99.2,
+        "jobs_per_sec": 17745.4,
         "remaining_rows": 0,
         "table_kb": 3968.0,
-        "wall_ms": 505.07
+        "wall_ms": 529.52
       },
       "name": "malla_etf_c8",
       "median": {
-        "beam_memory_mb": 97.0,
-        "jobs_per_sec": 19746.2,
+        "beam_memory_mb": 101.4,
+        "jobs_per_sec": 18685.6,
         "remaining_rows": 0,
         "table_kb": 3968.0,
-        "wall_ms": 506.43
+        "wall_ms": 535.17
       }
     },
     {
       "max": {
-        "beam_memory_mb": 98.5,
-        "jobs_per_sec": 19981.9,
-        "remaining_rows": 0,
-        "table_kb": 3736.0,
-        "wall_ms": 580.03
-      },
-      "min": {
-        "beam_memory_mb": 97.2,
-        "jobs_per_sec": 17240.3,
+        "beam_memory_mb": 100.0,
+        "jobs_per_sec": 21258.1,
         "remaining_rows": 0,
         "table_kb": 3720.0,
-        "wall_ms": 500.45
+        "wall_ms": 483.43
+      },
+      "min": {
+        "beam_memory_mb": 99.3,
+        "jobs_per_sec": 20685.6,
+        "remaining_rows": 0,
+        "table_kb": 3720.0,
+        "wall_ms": 470.41
       },
       "name": "malla_json_c8",
       "median": {
-        "beam_memory_mb": 98.4,
-        "jobs_per_sec": 19358.1,
+        "beam_memory_mb": 99.6,
+        "jobs_per_sec": 20833.4,
         "remaining_rows": 0,
         "table_kb": 3720.0,
-        "wall_ms": 516.58
+        "wall_ms": 480.0
       }
     },
     {
       "max": {
-        "beam_memory_mb": 98.8,
-        "jobs_per_sec": 758.3,
+        "beam_memory_mb": 110.1,
+        "jobs_per_sec": 923.7,
         "remaining_rows": 10000,
-        "table_kb": 13312.0,
-        "wall_ms": 13498.99
+        "table_kb": 13688.0,
+        "wall_ms": 11652.73
       },
       "min": {
-        "beam_memory_mb": 98.1,
-        "jobs_per_sec": 740.8,
+        "beam_memory_mb": 105.2,
+        "jobs_per_sec": 858.2,
         "remaining_rows": 10000,
-        "table_kb": 13072.0,
-        "wall_ms": 13187.71
+        "table_kb": 12776.0,
+        "wall_ms": 10826.59
       },
       "name": "oban_pg_c8",
       "median": {
-        "beam_memory_mb": 98.5,
-        "jobs_per_sec": 758.2,
+        "beam_memory_mb": 105.5,
+        "jobs_per_sec": 892.3,
         "remaining_rows": 10000,
-        "table_kb": 13080.0,
-        "wall_ms": 13189.1
+        "table_kb": 13536.0,
+        "wall_ms": 11207.13
       }
     },
     {
       "max": {
-        "beam_memory_mb": 99.2,
-        "jobs_per_sec": 24771.1,
+        "beam_memory_mb": 103.3,
+        "jobs_per_sec": 24761.2,
         "remaining_rows": 0,
         "table_kb": 3984.0,
-        "wall_ms": 417.57
+        "wall_ms": 452.77
       },
       "min": {
-        "beam_memory_mb": 97.6,
-        "jobs_per_sec": 23947.8,
+        "beam_memory_mb": 102.8,
+        "jobs_per_sec": 22086.2,
         "remaining_rows": 0,
         "table_kb": 3984.0,
-        "wall_ms": 403.7
+        "wall_ms": 403.86
       },
       "name": "malla_etf_c16",
       "median": {
-        "beam_memory_mb": 98.3,
-        "jobs_per_sec": 24610.8,
+        "beam_memory_mb": 102.9,
+        "jobs_per_sec": 24060.6,
         "remaining_rows": 0,
         "table_kb": 3984.0,
-        "wall_ms": 406.33
+        "wall_ms": 415.62
       }
     },
     {
       "max": {
-        "beam_memory_mb": 98.5,
-        "jobs_per_sec": 24474.7,
-        "remaining_rows": 0,
-        "table_kb": 3744.0,
-        "wall_ms": 415.29
-      },
-      "min": {
-        "beam_memory_mb": 97.6,
-        "jobs_per_sec": 24079.6,
+        "beam_memory_mb": 106.2,
+        "jobs_per_sec": 24929.2,
         "remaining_rows": 0,
         "table_kb": 3736.0,
-        "wall_ms": 408.58
+        "wall_ms": 439.84
+      },
+      "min": {
+        "beam_memory_mb": 101.3,
+        "jobs_per_sec": 22735.8,
+        "remaining_rows": 0,
+        "table_kb": 3736.0,
+        "wall_ms": 401.14
       },
       "name": "malla_json_c16",
       "median": {
-        "beam_memory_mb": 98.0,
-        "jobs_per_sec": 24266.4,
+        "beam_memory_mb": 104.0,
+        "jobs_per_sec": 23892.8,
         "remaining_rows": 0,
         "table_kb": 3736.0,
-        "wall_ms": 412.09
+        "wall_ms": 418.54
       }
     },
     {
       "max": {
-        "beam_memory_mb": 99.3,
-        "jobs_per_sec": 1403.6,
+        "beam_memory_mb": 111.1,
+        "jobs_per_sec": 1835.1,
         "remaining_rows": 10000,
-        "table_kb": 15016.0,
-        "wall_ms": 7425.15
+        "table_kb": 14464.0,
+        "wall_ms": 5822.8
       },
       "min": {
-        "beam_memory_mb": 98.1,
-        "jobs_per_sec": 1346.8,
+        "beam_memory_mb": 107.0,
+        "jobs_per_sec": 1717.4,
         "remaining_rows": 10000,
-        "table_kb": 14568.0,
-        "wall_ms": 7124.69
+        "table_kb": 12256.0,
+        "wall_ms": 5449.29
       },
       "name": "oban_pg_c16",
       "median": {
-        "beam_memory_mb": 98.7,
-        "jobs_per_sec": 1387.7,
+        "beam_memory_mb": 107.2,
+        "jobs_per_sec": 1814.0,
         "remaining_rows": 10000,
-        "table_kb": 15016.0,
-        "wall_ms": 7206.21
+        "table_kb": 13808.0,
+        "wall_ms": 5512.63
       }
     }
   ],
@@ -516,138 +516,171 @@
     {
       "max": {
         "peak_idle_in_tx": 8,
-        "peak_active": 7,
+        "peak_active": 3,
         "peak_total_conns": 41,
-        "beam_memory_mb": 98.6,
-        "jobs_per_sec": 347.5,
+        "beam_memory_mb": 106.8,
+        "jobs_per_sec": 367.4,
         "remaining_rows": 0,
         "table_kb": 856.0,
-        "wall_ms": 6060.95
+        "wall_ms": 5584.25
       },
       "min": {
         "peak_idle_in_tx": 8,
-        "peak_active": 5,
+        "peak_active": 2,
         "peak_total_conns": 41,
-        "beam_memory_mb": 97.6,
-        "jobs_per_sec": 330.0,
+        "beam_memory_mb": 102.7,
+        "jobs_per_sec": 358.2,
         "remaining_rows": 0,
         "table_kb": 856.0,
-        "wall_ms": 5755.32
+        "wall_ms": 5443.08
       },
       "name": "malla_etf_p8_pool40",
       "median": {
         "peak_idle_in_tx": 8,
-        "peak_active": 7,
+        "peak_active": 3,
         "peak_total_conns": 41,
-        "beam_memory_mb": 98.0,
-        "jobs_per_sec": 343.6,
+        "beam_memory_mb": 103.2,
+        "jobs_per_sec": 362.7,
         "remaining_rows": 0,
         "table_kb": 856.0,
-        "wall_ms": 5820.14
+        "wall_ms": 5514.57
+      }
+    },
+    {
+      "max": {
+        "peak_idle_in_tx": 1,
+        "peak_active": 6,
+        "peak_total_conns": 42,
+        "beam_memory_mb": 109.5,
+        "jobs_per_sec": 260.9,
+        "remaining_rows": 2000,
+        "table_kb": 3856.0,
+        "wall_ms": 7982.57
+      },
+      "min": {
+        "peak_idle_in_tx": 1,
+        "peak_active": 3,
+        "peak_total_conns": 41,
+        "beam_memory_mb": 106.1,
+        "jobs_per_sec": 250.5,
+        "remaining_rows": 2000,
+        "table_kb": 3552.0,
+        "wall_ms": 7667.1
+      },
+      "name": "oban_pg_c8_pool40",
+      "median": {
+        "peak_idle_in_tx": 1,
+        "peak_active": 4,
+        "peak_total_conns": 41,
+        "beam_memory_mb": 109.0,
+        "jobs_per_sec": 257.7,
+        "remaining_rows": 2000,
+        "table_kb": 3648.0,
+        "wall_ms": 7762.22
+      }
+    },
+    {
+      "max": {
+        "peak_idle_in_tx": 0,
+        "peak_active": 1,
+        "peak_total_conns": 11,
+        "beam_memory_mb": 81.9,
+        "jobs_per_sec": 1499.6,
+        "remaining_rows": 0,
+        "table_kb": 792.0,
+        "wall_ms": 1337.77
+      },
+      "min": {
+        "peak_idle_in_tx": 0,
+        "peak_active": 1,
+        "peak_total_conns": 11,
+        "beam_memory_mb": 78.8,
+        "jobs_per_sec": 1495.0,
+        "remaining_rows": 0,
+        "table_kb": 792.0,
+        "wall_ms": 1333.67
+      },
+      "name": "malla_etf_p1_c32_pool10",
+      "median": {
+        "peak_idle_in_tx": 0,
+        "peak_active": 1,
+        "peak_total_conns": 11,
+        "beam_memory_mb": 81.5,
+        "jobs_per_sec": 1497.5,
+        "remaining_rows": 0,
+        "table_kb": 792.0,
+        "wall_ms": 1335.59
       }
     },
     {
       "max": {
         "peak_idle_in_tx": 1,
         "peak_active": 8,
-        "peak_total_conns": 42,
-        "beam_memory_mb": 102.5,
-        "jobs_per_sec": 248.1,
+        "peak_total_conns": 11,
+        "beam_memory_mb": 90.0,
+        "jobs_per_sec": 1049.5,
         "remaining_rows": 2000,
-        "table_kb": 3720.0,
-        "wall_ms": 8203.95
+        "table_kb": 3576.0,
+        "wall_ms": 1994.33
       },
       "min": {
-        "peak_idle_in_tx": 1,
-        "peak_active": 3,
-        "peak_total_conns": 41,
-        "beam_memory_mb": 100.2,
-        "jobs_per_sec": 243.8,
-        "remaining_rows": 2000,
-        "table_kb": 3360.0,
-        "wall_ms": 8061.46
-      },
-      "name": "oban_pg_c8_pool40",
-      "median": {
-        "peak_idle_in_tx": 1,
-        "peak_active": 7,
-        "peak_total_conns": 41,
-        "beam_memory_mb": 101.7,
-        "jobs_per_sec": 246.1,
-        "remaining_rows": 2000,
-        "table_kb": 3640.0,
-        "wall_ms": 8127.38
-      }
-    },
-    {
-      "max": {
-        "peak_idle_in_tx": 1,
-        "peak_active": 10,
+        "peak_idle_in_tx": 0,
+        "peak_active": 5,
         "peak_total_conns": 11,
-        "beam_memory_mb": 73.2,
-        "jobs_per_sec": 963.3,
+        "beam_memory_mb": 86.8,
+        "jobs_per_sec": 1002.8,
         "remaining_rows": 2000,
-        "table_kb": 3528.0,
-        "wall_ms": 2128.29
-      },
-      "min": {
-        "peak_idle_in_tx": 1,
-        "peak_active": 10,
-        "peak_total_conns": 11,
-        "beam_memory_mb": 68.9,
-        "jobs_per_sec": 939.7,
-        "remaining_rows": 2000,
-        "table_kb": 3432.0,
-        "wall_ms": 2076.17
+        "table_kb": 3504.0,
+        "wall_ms": 1905.76
       },
       "name": "oban_pg_c32_pool10",
       "median": {
         "peak_idle_in_tx": 1,
-        "peak_active": 10,
+        "peak_active": 8,
         "peak_total_conns": 11,
-        "beam_memory_mb": 73.1,
-        "jobs_per_sec": 947.7,
+        "beam_memory_mb": 89.7,
+        "jobs_per_sec": 1018.5,
         "remaining_rows": 2000,
-        "table_kb": 3472.0,
-        "wall_ms": 2110.4
+        "table_kb": 3512.0,
+        "wall_ms": 1963.67
       }
     }
   ],
   "scenario_5_guarantees": [
     {
       "max": {
-        "jobs_per_sec": 5778.0,
-        "wall_ms": 350.1,
+        "jobs_per_sec": 3645.1,
+        "wall_ms": 1105.29,
         "inversions": 0
       },
       "min": {
-        "jobs_per_sec": 5712.6,
-        "wall_ms": 346.14,
+        "jobs_per_sec": 1809.5,
+        "wall_ms": 548.67,
         "inversions": 0
       },
       "name": "malla_strict_fifo_2000",
       "median": {
-        "jobs_per_sec": 5761.8,
-        "wall_ms": 347.11,
+        "jobs_per_sec": 3398.5,
+        "wall_ms": 588.49,
         "inversions": 0
       }
     },
     {
       "max": {
-        "fast_200_wall_ms": 86.21,
+        "fast_200_wall_ms": 69.79,
         "limited_effective_jobs_per_sec": 66.6,
-        "total_400_wall_ms": 3003.3
+        "total_400_wall_ms": 3002.83
       },
       "min": {
-        "fast_200_wall_ms": 85.94,
+        "fast_200_wall_ms": 67.89,
         "limited_effective_jobs_per_sec": 66.6,
-        "total_400_wall_ms": 3001.91
+        "total_400_wall_ms": 3000.84
       },
       "name": "malla_rate_limited_50ps_no_hol",
       "median": {
-        "fast_200_wall_ms": 86.03,
+        "fast_200_wall_ms": 68.68,
         "limited_effective_jobs_per_sec": 66.6,
-        "total_400_wall_ms": 3002.76
+        "total_400_wall_ms": 3002.03
       }
     }
   ]

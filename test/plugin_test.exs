@@ -38,7 +38,10 @@ defmodule MallaJobs.PluginTest do
   end
 
   test "migrations/0 returns the ordered migration modules" do
-    assert MallaJobs.migrations() == [MallaJobs.Migrations.PendingJobs00]
+    assert MallaJobs.migrations() == [
+             MallaJobs.Migrations.PendingJobs00,
+             MallaJobs.Migrations.PendingJobs01
+           ]
   end
 
   test "plugin_deps: [MallaJobs] pulls MallaJobs into the plugin chain before dependent plugins" do
@@ -72,12 +75,14 @@ defmodule MallaJobs.PluginTest do
     opts = config[:malla_jobs]
     assert opts[:repo] == FakeRepo
     assert opts[:partitions] == 1
+    assert opts[:concurrency] == 1
     assert opts[:timeout] == 15_000
     assert opts[:timeouts] == %{}
     assert opts[:hook_timeout] == 5_000
     assert opts[:rates] == %{}
     assert opts[:safe_decode] == true
     assert opts[:serializer] == nil
+    assert opts[:rebalance] == true
     assert opts[:shutdown] == nil
 
     assert {:ok, custom} =
@@ -85,6 +90,7 @@ defmodule MallaJobs.PluginTest do
                malla_jobs: [
                  repo: FakeRepo,
                  partitions: 4,
+                 concurrency: 8,
                  timeout: 30_000,
                  timeouts: %{"slow" => 120_000, nil => 20_000},
                  rates: %{"email" => {10, :second}},
@@ -94,9 +100,13 @@ defmodule MallaJobs.PluginTest do
                ]
              )
 
+    assert custom[:malla_jobs][:concurrency] == 8
     assert custom[:malla_jobs][:safe_decode] == false
     assert custom[:malla_jobs][:serializer] == ValidSerializer
     assert custom[:malla_jobs][:shutdown] == :infinity
+
+    assert {:error, %NimbleOptions.ValidationError{}} =
+             MallaJobs.plugin_config(Svc, malla_jobs: [repo: FakeRepo, concurrency: 0])
 
     assert {:error, %NimbleOptions.ValidationError{}} =
              MallaJobs.plugin_config(Svc, malla_jobs: [partitions: 2])
@@ -128,5 +138,61 @@ defmodule MallaJobs.PluginTest do
 
   test "wait_repo/2 returns :repo_not_available immediately when tries is 0" do
     assert MallaJobs.wait_repo(MallaJobs.MissingRepo, 0) == {:error, :repo_not_available}
+  end
+
+  defmodule MinimalHooksSvc do
+    use Malla.Service,
+      plugins: [MallaJobs],
+      malla_jobs: [repo: MallaJobs.MissingRepo]
+
+    defcb jobs_process(_job), do: :done
+  end
+
+  defmodule CustomHooksSvc do
+    use Malla.Service,
+      plugins: [MallaJobs],
+      malla_jobs: [repo: MallaJobs.MissingRepo]
+
+    defcb jobs_before_insert(jobs, opts), do: {:ok, jobs, opts}
+    defcb jobs_on_done(_job, _outcome), do: :ok
+    defcb jobs_error_delay(_job, _error), do: :default
+    defcb jobs_on_error(_job, _error, _delay), do: :ok
+  end
+
+  defmodule CbInPlugin do
+    use Malla.Plugin, plugin_deps: [MallaJobs]
+    defcb service_cb_in(_fun, _args, _opts), do: :cont
+  end
+
+  defmodule CbInSvc do
+    use Malla.Service,
+      plugins: [CbInPlugin],
+      malla_jobs: [repo: MallaJobs.MissingRepo]
+  end
+
+  test "detect_hooks/1 accurately detects unoverridden, overridden, and service_cb_in hooks" do
+    assert %{
+             cb_in: false,
+             before_insert: false,
+             on_done: false,
+             on_error: false,
+             error_delay: false
+           } = MallaJobs.detect_hooks(MinimalHooksSvc)
+
+    assert %{
+             cb_in: false,
+             before_insert: true,
+             on_done: true,
+             on_error: true,
+             error_delay: true
+           } = MallaJobs.detect_hooks(CustomHooksSvc)
+
+    assert %{
+             cb_in: true,
+             before_insert: true,
+             on_done: true,
+             on_error: true,
+             error_delay: true
+           } = MallaJobs.detect_hooks(CbInSvc)
   end
 end

@@ -32,7 +32,7 @@ What your handler writes is stored as it is: the message of `raise "..."` and th
 
 ### Atomic Job Replacement (`{:jobs, jobs}`)
 
-Returning `{:jobs, jobs}` replaces the current job with one or more replacement jobs inside the same transaction. Target partitions are validated before deleting or inserting (`ArgumentError` rolls back the transaction if any partition is out of `0..(partitions - 1)`). After the transaction commits, masters for any target partitions are woken immediately.
+Returning `{:jobs, jobs}` replaces the current job with one or more replacement jobs inside the same transaction. Target partitions are validated before deleting or inserting (`ArgumentError` rolls back the transaction if any partition is out of `0..(partitions - 1)`). After the transaction commits, the target partitions are woken immediately.
 
 ## Error Handling and Custom Backoff
 
@@ -47,7 +47,7 @@ When a job raises, exits, throws, times out, fails payload decoding, or returns 
 2. **Post-commit notifications (`c:MallaJobs.jobs_on_done/2` and `c:MallaJobs.jobs_on_error/3`)**:
    - After `:done`, `{:snooze, secs}`, `{:retry_secs, ...}`, or `{:jobs, jobs}` commits, `MallaJobs` calls `c:MallaJobs.jobs_on_done/2` with `(job, outcome)` (`:ok`, `:snooze`, `:retry`, or `:reinsert`).
    - After a failure or `:discard` commits, `MallaJobs` calls `c:MallaJobs.jobs_on_error/3` with `(job, error, next_delay)` where `next_delay` is either the integer delay in seconds or `:discard`.
-   - All three hooks run in a process of their own that is killed after `:hook_timeout` ms (default `5_000`). The partition waits for them, so hand slow work (HTTP calls, alerts) to another process.
+   - All three hooks run in a process of their own that is killed after `:hook_timeout` ms (default `5_000`). The partition waits for them (above `concurrency: 1`, only the slot of their job does), so hand slow work (HTTP calls, alerts) to another process.
    - Both hooks execute **outside** the locking transaction; exceptions and exits raised inside them are caught and ignored so observer failures never affect queue progress or database state.
 
 ## Timeouts and Orphan Prevention
@@ -56,7 +56,7 @@ The worker isolates every job execution in a dedicated process:
 
 - Default timeout is `15_000` ms (`:timeout`), overridable per job type via `:timeouts` (`%{"slow_import" => 300_000}`).
 - On timeout, the worker kills the job process with `:kill`, which immediately kills any processes linked to it as well.
-- A lightweight bidirectional watcher monitors both the worker and the job process: if the worker process dies or shuts down mid-job, the watcher immediately kills the job process so an orphaned job cannot continue executing in parallel while another node retries its rolled-back row.
+- A lightweight bidirectional watcher monitors both the worker and the job process: if the worker process dies or shuts down mid-job, the watcher immediately kills the job process so an orphaned job cannot continue executing in parallel while another node retries it.
 
 ## Per-Type Token-Bucket Rate Limiting
 
@@ -76,7 +76,7 @@ malla_jobs: [
 
 Key properties of the rate limits (`t:MallaJobs.RateLimiter.rates/0`):
 
-- **Per-partition buckets**: Each partition holds an independent token bucket in memory. Cluster-wide steady throughput is `partitions * count` per period.
+- **Per-partition buckets**: Each partition holds an independent token bucket in memory. Cluster-wide steady throughput is `partitions * count` per period. With `concurrency` above `1`, the nodes share that bucket: each one gets a part of `count`, and all the parts add up to it.
 - **Non-blocking starvation guard**: When a type's bucket is empty, `MallaJobs.Worker` excludes exhausted types within a `10_000`-row scan window (`ORDER BY fire, uid`) so jobs of other types or untyped (`nil`) jobs continue executing without waiting behind a throttled backlog. (Any unthrottled job queued strictly behind more than `10_000` due rows of an exhausted type waits until the backlog drains below `10_000`.)
 - **Sub-second wake**: If a rate limit with an interval under 1 second (such as `{2, 250}`) throttles a batch, the worker schedules a coalesced `:wake` timer for the exact refill time instead of waiting for the 1-second poll tick.
-- **Held gauge**: Once per second, the partition master counts due rows held back per limited type (up to `10_000`) and emits `[:malla_jobs, :held]`. Non-master workers emit `0` so stale gauges clear on failover.
+- **Held gauge**: Once per second, the partition master counts due rows held back per limited type (up to `10_000`) and emits `[:malla_jobs, :held]`. With `concurrency` above `1`, a type counts as limited when the part of the master is used up. Non-master workers emit `0` so stale gauges clear on failover.

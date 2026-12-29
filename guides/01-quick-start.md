@@ -9,7 +9,7 @@ Add `:malla_jobs` to your dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:malla_jobs, "~> 0.1.0"}
+    {:malla_jobs, "~> 0.2.0"}
   ]
 end
 ```
@@ -18,15 +18,17 @@ Ensure `MyApp.Repo` uses `Ecto.Adapters.Postgres` and is started in your supervi
 
 ## 2. Database Migration
 
-`MallaJobs` stores jobs in the `pending_jobs` table created by `MallaJobs.Migrations.PendingJobs00`.
+`MallaJobs` stores jobs in the `pending_jobs` table created by `MallaJobs.Migrations.PendingJobs00` and extended by `MallaJobs.Migrations.PendingJobs01` (adding `locked_until` and `locked_by` for `concurrency > 1`).
 
-You can run the migration programmatically during application startup or release tasks via `MallaJobs.migrate/2`:
+You can run all migrations programmatically during application startup or release tasks via `MallaJobs.migrate/2`:
 
 ```elixir
 MallaJobs.migrate(MyApp.Repo)
 ```
 
-Alternatively, delegate to `MallaJobs.Migrations.PendingJobs00` inside your own timestamped Ecto migration so `mix ecto.migrate` manages it alongside your application schema:
+It records what it has run in the `schema_migrations` table of the repo, so it does nothing the next time.
+
+Alternatively, call the migrations from your own timestamped Ecto migration, so `mix ecto.migrate` manages them alongside your application schema:
 
 ```elixir
 defmodule MyApp.Repo.Migrations.CreatePendingJobs do
@@ -34,6 +36,7 @@ defmodule MyApp.Repo.Migrations.CreatePendingJobs do
 
   def up do
     MallaJobs.Migrations.PendingJobs00.change()
+    MallaJobs.Migrations.PendingJobs01.up()
   end
 
   def down do
@@ -42,7 +45,7 @@ defmodule MyApp.Repo.Migrations.CreatePendingJobs do
 end
 ```
 
-If you need `MallaJobs`'s own `schema_migrations` tracking instead, use `MallaJobs.migrations/0` and `MallaJobs.migrate/2`.
+Use one way or the other, not both. If you already use `malla_jobs` 0.1.0, see [Upgrading from 0.1](05-production-and-testing.md#upgrading-from-0-1).
 
 ## 3. Defining a Service
 
@@ -57,6 +60,8 @@ defmodule MyApp.EmailService do
     malla_jobs: [
       repo: MyApp.Repo,
       partitions: 4,
+      # jobs at a time per partition: 1 keeps the order, more run in parallel
+      concurrency: 1,
       timeout: 30_000,
       timeouts: %{"digest" => 120_000},
       rates: %{"transactional" => {20, :second}}
@@ -95,11 +100,11 @@ end
 Calling `jobs_insert/2` inside a service callback (or `MallaJobs.Worker.insert/2` from any process with `service_id: MyService`):
 
 1. Validates job requests using `MallaJobs.Job.make_jobs/2`.
-2. Inserts all rows with `repo.insert_all/3`, all or none. Lists of more than 5,000 jobs take several statements in one transaction.
+2. Inserts all rows in one statement (`repo.insert_all/3` for single rows, `UNNEST` for batches), all or none. Lists of more than 5,000 jobs take several statements in one transaction.
 3. Emits `[:malla_jobs, :insert]` (`op: :insert`) telemetry.
-4. Sends `:wake` to the `:global` master worker for each affected partition so due jobs run immediately without waiting for the 1-second poll tick.
+4. Sends `:wake` to a worker of each affected partition (its master, or any of them with `concurrency` above `1`) so due jobs run immediately without waiting for the 1-second poll tick.
 
-If no `:partition` is specified, one random partition per target service is assigned to the whole batch, so the jobs of each service in the batch stay ordered by `fire_time` and `uid`.
+If no `:partition` is specified, one random partition per target service is assigned to the whole batch, so with `concurrency: 1` the jobs of each service in the batch run in order of `fire_time` and `uid`.
 
 ### Transactional Outbox (`MallaJobs.Worker.insert_direct!/2`)
 
@@ -119,10 +124,10 @@ MyApp.Repo.transaction(fn ->
 end)
 ```
 
-`MallaJobs.Worker.insert_direct!/2` does not send `:wake` (the transaction has not committed yet), so the partition master picks up the row on its next 1-second tick once the transaction commits. If the transaction rolls back, no row is left in `pending_jobs`.
+`MallaJobs.Worker.insert_direct!/2` does not send `:wake` (the transaction has not committed yet), so a worker picks up the row on its next 1-second tick once the transaction commits. If the transaction rolls back, no row is left in `pending_jobs`.
 
 ## 5. Multi-Service Shared Table
 
 Multiple `Malla.Service` modules can share the same `pending_jobs` table and `Ecto.Repo`. Every worker scopes its queries with `WHERE service = ...`, so services never steal each other's jobs. Set `service:` to the target service module in every `t:MallaJobs.Job.job_req/0`.
 
-When a job targets a service that also runs on the inserting node, `MallaJobs` uses the target's partition count and serializer, and wakes the target's masters. If the target runs only on other nodes of the cluster, `MallaJobs` asks one of them for its partition count, but encodes with the serializer of the inserting service, so both must share the same `:serializer` configuration. If the target runs nowhere in the cluster at that moment, the partition count of the inserting service is used too.
+When a job targets a service that also runs on the inserting node, `MallaJobs` uses the target's partition count and serializer, and wakes the target's workers. If the target runs only on other nodes of the cluster, `MallaJobs` asks one of them for its partition count, but encodes with the serializer of the inserting service, so both must share the same `:serializer` configuration. If the target runs nowhere in the cluster at that moment, the partition count of the inserting service is used too.

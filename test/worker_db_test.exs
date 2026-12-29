@@ -193,7 +193,7 @@ defmodule MallaJobs.WorkerDbTest do
   @moduletag :db
 
   alias MallaJobs.Test.{JsonSvc, PluginSvc, Repo, SafeSvc, Svc, UnsafeSvc}
-  alias MallaJobs.{Migrations.PendingJobs00, Worker}
+  alias MallaJobs.Worker
 
   @service "MallaJobs.Test.Svc"
 
@@ -207,7 +207,10 @@ defmodule MallaJobs.WorkerDbTest do
       "CREATE TABLE IF NOT EXISTS schema_migrations (version bigint PRIMARY KEY, inserted_at timestamp(0))"
     )
 
-    Repo.query!("DELETE FROM schema_migrations WHERE version = #{PendingJobs00.version()}")
+    # all of them: the table is new
+    for mod <- MallaJobs.migrations(),
+        do: Repo.query!("DELETE FROM schema_migrations WHERE version = #{mod.version()}")
+
     assert :ok = MallaJobs.migrate(Repo, log: false)
     assert :already_up = MallaJobs.migrate(Repo, log: false)
 
